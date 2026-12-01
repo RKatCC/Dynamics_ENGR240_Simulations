@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ENGR 240 Lesson 28: 3D Rigid Body Kinematics & Transport Theorem</title>
+  <title>ENGR 240 Lesson 25: Undamped Free Mechanical Vibrations</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -167,8 +167,8 @@
 <div class="container">
   <div class="header">
     <div>
-      <h2>Lesson 28: 3D Rigid Body Kinematics & Transport Theorem</h2>
-      <p>MIT 16.07 Lec 26–27 | Gimbal / Precessing Rotor</p>
+      <h2>Lesson 25: Undamped Free Mechanical Vibrations</h2>
+      <p>Steeneken Ch. 13.1–13.3 | 1-DOF Spring-Mass Harmonic Motion</p>
     </div>
     <div class="transport-bar">
       <button type="button" id="btnPlay">&#9654; Play</button>
@@ -180,9 +180,10 @@
     <div class="canvas-box">
       <canvas id="simCanvas" width="520" height="390"></canvas>
       <div class="legend">
-        <span><i class="dot" style="background:#38bdf8"></i>Rotor Shaft</span>
-        <span><i class="dot" style="background:#f97316"></i>Spinning Flywheel</span>
-        <span><i class="dot" style="background:#22c55e"></i>Transport Accel (Omega_p x omega_s)</span>
+        <span><i class="dot" style="background:#38bdf8"></i>Linear Spring (k)</span>
+        <span><i class="dot" style="background:#f97316"></i>Oscillating Mass (m)</span>
+        <span><i class="dot" style="background:#22c55e"></i>Velocity v(t)</span>
+        <span><i class="dot" style="background:#94a3b8"></i>Equilibrium Line (x = 0)</span>
       </div>
     </div>
 
@@ -193,13 +194,13 @@
       </div>
 
       <div class="control-group">
-        <label><span>Spin Rate (omega_s):</span> <span id="valP1">4.5 rad/s</span></label>
-        <input type="range" id="sliderP1" min="1.0" max="8.0" step="0.2" value="4.5" />
+        <label><span>Stiffness (k):</span> <span id="valP1">40 N/m</span></label>
+        <input type="range" id="sliderP1" min="10" max="100" step="5" value="40" />
       </div>
 
       <div class="control-group">
-        <label><span>Precession (Omega_p):</span> <span id="valP2">1.0 rad/s</span></label>
-        <input type="range" id="sliderP2" min="0.2" max="2.5" step="0.1" value="1.0" />
+        <label><span>Mass (m):</span> <span id="valP2">2.0 kg</span></label>
+        <input type="range" id="sliderP2" min="0.5" max="5.0" step="0.25" value="2.0" />
       </div>
 
       <div class="readout-card">
@@ -215,9 +216,9 @@
 
 <script>
 (function() {
-  var MODE = "gimbal_3d";
-  var P1_UNIT = "rad/s";
-  var P2_UNIT = "rad/s";
+  var MODE = "vib_undamped";
+  var P1_UNIT = "N/m";
+  var P2_UNIT = "kg";
   var canvas = document.getElementById("simCanvas");
   var ctx = canvas.getContext("2d");
   var t = 0;

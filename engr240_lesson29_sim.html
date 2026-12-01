@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ENGR 240 Lesson 26: Viscous Damped & Forced Vibrations</title>
+  <title>ENGR 240 Lesson 29: 3D Inertia Tensor & Euler's Equations</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -167,8 +167,8 @@
 <div class="container">
   <div class="header">
     <div>
-      <h2>Lesson 29: Viscous Damped & Forced Vibrations</h2>
-      <p>Steeneken Ch. 13.4–13.6 | Damping Ratio zeta & Resonance</p>
+      <h2>Lesson 29: 3D Inertia Tensor & Euler's Equations</h2>
+      <p>MIT 16.07 Lec 28 | Dynamic Unbalance Bearing Reactions</p>
     </div>
     <div class="transport-bar">
       <button type="button" id="btnPlay">&#9654; Play</button>
@@ -180,9 +180,9 @@
     <div class="canvas-box">
       <canvas id="simCanvas" width="520" height="390"></canvas>
       <div class="legend">
-        <span><i class="dot" style="background:#22c55e"></i>Steady-State Response x(t)</span>
-        <span><i class="dot" style="background:#facc15"></i>Current Phase Point</span>
-        <span><i class="dot" style="background:#475569"></i>Static Equilibrium Axis</span>
+        <span><i class="dot" style="background:#94a3b8"></i>Drive Shaft</span>
+        <span><i class="dot" style="background:#38bdf8"></i>Skewed Rotor (I_xy != 0)</span>
+        <span><i class="dot" style="background:#f43f5e"></i>Dynamic Bearing Reactions R_A, R_B</span>
       </div>
     </div>
 
@@ -193,13 +193,13 @@
       </div>
 
       <div class="control-group">
-        <label><span>Damping Ratio (zeta):</span> <span id="valP1">0.15 -</span></label>
-        <input type="range" id="sliderP1" min="0.02" max="1.5" step="0.02" value="0.15" />
+        <label><span>Shaft Speed (omega):</span> <span id="valP1">8.0 rad/s</span></label>
+        <input type="range" id="sliderP1" min="2.0" max="15.0" step="0.5" value="8.0" />
       </div>
 
       <div class="control-group">
-        <label><span>Freq Ratio (w/w_n):</span> <span id="valP2">0.9 -</span></label>
-        <input type="range" id="sliderP2" min="0.2" max="2.2" step="0.05" value="0.9" />
+        <label><span>Product of Inertia I_xy:</span> <span id="valP2">0.8 kg*m^2</span></label>
+        <input type="range" id="sliderP2" min="0.0" max="2.0" step="0.1" value="0.8" />
       </div>
 
       <div class="readout-card">
@@ -215,9 +215,9 @@
 
 <script>
 (function() {
-  var MODE = "vib_damped_forced";
-  var P1_UNIT = "-";
-  var P2_UNIT = "-";
+  var MODE = "euler_unbalance";
+  var P1_UNIT = "rad/s";
+  var P2_UNIT = "kg*m^2";
   var canvas = document.getElementById("simCanvas");
   var ctx = canvas.getContext("2d");
   var t = 0;

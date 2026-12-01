@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ENGR 240 Lesson 27: Electromechanical Analogs & Vibration Isolation</title>
+  <title>ENGR 240 Lesson 30: Gyroscopic Motion & Steady Precession</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -167,8 +167,8 @@
 <div class="container">
   <div class="header">
     <div>
-      <h2>Lesson 30: Electromechanical Analogs & Vibration Isolation</h2>
-      <p>Steeneken Ch. 13 | m-c-k <-> L-R-1/C Phase & Transmissibility</p>
+      <h2>Lesson 30: Gyroscopic Motion & Steady Precession</h2>
+      <p>MIT 16.07 Lec 29–30 | M_O = Omega_p x H_O</p>
     </div>
     <div class="transport-bar">
       <button type="button" id="btnPlay">&#9654; Play</button>
@@ -180,9 +180,10 @@
     <div class="canvas-box">
       <canvas id="simCanvas" width="520" height="390"></canvas>
       <div class="legend">
-        <span><i class="dot" style="background:#38bdf8"></i>Mechanical Mass (m-c-k)</span>
-        <span><i class="dot" style="background:#f97316"></i>Electrical Charge (L-R-1/C)</span>
-        <span><i class="dot" style="background:#475569"></i>Equilibrium Datum</span>
+        <span><i class="dot" style="background:#38bdf8"></i>Gyro Axle</span>
+        <span><i class="dot" style="background:#facc15"></i>Spinning Rotor (H_G)</span>
+        <span><i class="dot" style="background:#f43f5e"></i>Gravity Weight W = mg</span>
+        <span><i class="dot" style="background:#22c55e"></i>Precession Velocity</span>
       </div>
     </div>
 
@@ -193,13 +194,13 @@
       </div>
 
       <div class="control-group">
-        <label><span>Freq Ratio (w/w_n):</span> <span id="valP1">1.6 -</span></label>
-        <input type="range" id="sliderP1" min="0.2" max="3.0" step="0.05" value="1.6" />
+        <label><span>Flywheel Spin (omega_s):</span> <span id="valP1">18.0 rad/s</span></label>
+        <input type="range" id="sliderP1" min="5.0" max="30.0" step="1.0" value="18.0" />
       </div>
 
       <div class="control-group">
-        <label><span>Damping Ratio (zeta):</span> <span id="valP2">0.2 -</span></label>
-        <input type="range" id="sliderP2" min="0.05" max="1.0" step="0.05" value="0.2" />
+        <label><span>Pivot Arm (r_G):</span> <span id="valP2">0.25 m</span></label>
+        <input type="range" id="sliderP2" min="0.1" max="0.5" step="0.02" value="0.25" />
       </div>
 
       <div class="readout-card">
@@ -215,9 +216,9 @@
 
 <script>
 (function() {
-  var MODE = "vib_analog_rlc";
-  var P1_UNIT = "-";
-  var P2_UNIT = "-";
+  var MODE = "gyroscope_3d";
+  var P1_UNIT = "rad/s";
+  var P2_UNIT = "m";
   var canvas = document.getElementById("simCanvas");
   var ctx = canvas.getContext("2d");
   var t = 0;
