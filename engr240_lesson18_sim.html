@@ -14,7 +14,7 @@
       padding: 14px;
     }
     .container {
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
       background: #ffffff;
       border: 1px solid #cbd5e1;
@@ -92,6 +92,31 @@
       border-radius: 6px;
       border: 1px solid #1e293b;
     }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 14px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid #1e293b;
+      width: 100%;
+      font-size: 0.78rem;
+      color: #f1f5f9;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.35);
+    }
     .controls {
       display: flex;
       flex-direction: column;
@@ -154,6 +179,12 @@
   <div class="main-grid">
     <div class="canvas-box">
       <canvas id="simCanvas" width="520" height="390"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#38bdf8"></i>Crate (m = 15 kg)</span>
+        <span><i class="dot" style="background:#22c55e"></i>Applied Push P</span>
+        <span><i class="dot" style="background:#f43f5e"></i>Friction f_s</span>
+        <span><i class="dot" style="background:#facc15"></i>Center of Mass G</span>
+      </div>
     </div>
 
     <div class="controls">
@@ -200,14 +231,41 @@
   var sliderP1 = document.getElementById("sliderP1");
   var sliderP2 = document.getElementById("sliderP2");
 
-  function drawArrow(x1, y1, dx, dy, color, width) {
+  function drawTag(text, x, y, color, align) {
+    ctx.save();
+    ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    var w = ctx.measureText(text).width + 10;
+    var h = 18;
+    var bx = align === "center" ? x - w / 2 : (align === "right" ? x - w : x);
+    var by = y - 13;
+    // Keep tag inside canvas
+    if (bx < 4) bx = 4;
+    if (bx + w > canvas.width - 4) bx = canvas.width - w - 4;
+    if (by < 4) by = 4;
+    if (by + h > canvas.height - 4) by = canvas.height - h - 4;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeStyle = color || "#94a3b8";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(bx, by, w, h);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color || "#f8fafc";
+    ctx.textAlign = "left";
+    ctx.fillText(text, bx + 5, by + 13);
+    ctx.restore();
+  }
+
+  function drawArrow(x1, y1, dx, dy, color, width, label) {
     var len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 3) return;
+    if (len < 4) return;
     var x2 = x1 + dx, y2 = y1 + dy;
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    ctx.lineWidth = width || 2.2;
+    ctx.lineWidth = width || 2.4;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -215,10 +273,45 @@
     var ang = Math.atan2(dy, dx);
     ctx.beginPath();
     ctx.moveTo(x2, y2);
-    ctx.lineTo(x2 - 8 * Math.cos(ang - 0.5), y2 - 8 * Math.sin(ang - 0.5));
-    ctx.lineTo(x2 - 8 * Math.cos(ang + 0.5), y2 - 8 * Math.sin(ang + 0.5));
+    ctx.lineTo(x2 - 9 * Math.cos(ang - 0.45), y2 - 9 * Math.sin(ang - 0.45));
+    ctx.lineTo(x2 - 9 * Math.cos(ang + 0.45), y2 - 9 * Math.sin(ang + 0.45));
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+
+    if (label) {
+      var nx = -Math.sin(ang) * 14;
+      var ny = Math.cos(ang) * 14;
+      var lx = x2 + Math.cos(ang) * 8 + (ny < 0 ? nx : -nx * 0.3);
+      var ly = y2 + Math.sin(ang) * 8 + (ny < 0 ? ny : 14);
+      drawTag(label, lx, ly, color, "left");
+    }
+  }
+
+  function drawSpring(x1, y1, x2, y2, coils, amp, color) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 10) return;
+    var ux = dx / len, uy = dy / len;
+    var nx = -uy, ny = ux;
+    ctx.save();
+    ctx.strokeStyle = color || "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    var lead = Math.min(14, len * 0.15);
+    ctx.lineTo(x1 + ux * lead, y1 + uy * lead);
+    var span = len - 2 * lead;
+    for (var i = 1; i <= coils; i++) {
+      var frac = (i - 0.5) / coils;
+      var side = (i % 2 === 0 ? 1 : -1) * amp;
+      var px = x1 + ux * (lead + frac * span) + nx * side;
+      var py = y1 + uy * (lead + frac * span) + ny * side;
+      ctx.lineTo(px, py);
+    }
+    ctx.lineTo(x2 - ux * lead, y2 - uy * lead);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -272,36 +365,79 @@
         if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
       }
       ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Origin O", cx - 8, cy + 22, "#94a3b8", "right");
+
       var px = cx + r * Math.cos(theta), py = cy - r * Math.sin(theta);
       var vx = dr * Math.cos(theta) - r * Math.sin(theta) * dtheta;
       var vy = dr * Math.sin(theta) + r * Math.cos(theta) * dtheta;
       var spd = Math.sqrt(vx * vx + vy * vy) / 32;
       var an = (spd * spd) / (r / 32);
-      drawArrow(cx, cy, px - cx, py - cy, "#a855f7", 1.8);
-      drawArrow(px, py, vx * 0.45, -vy * 0.45, "#22c55e", 2.5);
-      drawArrow(px, py, -(px - cx) * 0.45, -(py - cy) * 0.45, "#f97316", 2.2);
+
+      // Tangential unit direction for a_t
+      var vmag = Math.sqrt(vx * vx + vy * vy) || 1;
+      var tx = vx / vmag, ty = vy / vmag;
+      var atVal = p2 * 24;
+
+      drawArrow(cx, cy, px - cx, py - cy, "#a855f7", 2.0, "r");
+      drawArrow(px, py, vx * 0.45, -vy * 0.45, "#22c55e", 2.6, "v");
+      drawArrow(px, py, tx * atVal, -ty * atVal, "#38bdf8", 2.3, "a_t");
+      drawArrow(px, py, -(px - cx) * 0.45, -(py - cy) * 0.45, "#f97316", 2.3, "a_n");
+
       ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("P", px + 10, py - 8, "#facc15", "left");
+
       setTelemetry("Speed |v|:", spd.toFixed(2) + " m/s",
                    "Normal Accel a_n:", an.toFixed(2) + " m/s^2",
                    "Radial v_r:", (dr / 32).toFixed(2) + " m/s",
                    "Transverse v_theta:", ((r * dtheta) / 32).toFixed(2) + " m/s");
 
     } else if (MODE === "pulley_2to1") {
-      var sA = Math.min(230, 20 + p1 * t * 18 + 0.5 * p2 * t * t * 18);
+      var sA = Math.min(210, 20 + p1 * t * 18 + 0.5 * p2 * t * t * 18);
       var sB = 180 - 0.5 * (sA - 20);
       var vA = p1 + p2 * t;
       var vB = -0.5 * vA;
+
+      // Table & Fixed Ceiling
       ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(60, 120); ctx.lineTo(340, 120); ctx.lineTo(340, 350); ctx.stroke();
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(60 + sA, 82, 48, 36);
-      ctx.fillStyle = "#f97316"; ctx.fillRect(365, 130 + sB, 44, 44);
-      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(108 + sA, 100); ctx.lineTo(345, 100); ctx.lineTo(387, 130 + sB); ctx.stroke();
-      drawArrow(84 + sA, 72, vA * 14, 0, "#22c55e", 2.4);
-      drawArrow(422, 152 + sB, 0, vB * 14, "#f43f5e", 2.4);
+      ctx.beginPath(); ctx.moveTo(40, 130); ctx.lineTo(330, 130); ctx.lineTo(330, 360); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(395, 35); ctx.lineTo(445, 35); ctx.stroke();
+      drawTag("Fixed Table", 60, 152, "#94a3b8", "left");
+      drawTag("Fixed Anchor", 420, 26, "#94a3b8", "center");
+
+      // Corner Pulley C & Moving Pulley D
+      ctx.fillStyle = "#64748b"; ctx.beginPath(); ctx.arc(335, 118, 12, 0, 2 * Math.PI); ctx.fill();
+      var yPulleyB = 135 + sB;
+      ctx.fillStyle = "#64748b"; ctx.beginPath(); ctx.arc(388, yPulleyB, 14, 0, 2 * Math.PI); ctx.fill();
+
+      // Block A
+      var xA = 50 + sA;
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(xA, 88, 56, 40);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 13px sans-serif"; ctx.fillText("Block A", xA + 4, 113);
+
+      // Block B
+      var yB = yPulleyB + 22;
+      ctx.fillStyle = "#f97316"; ctx.fillRect(360, yB, 56, 44);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 13px sans-serif"; ctx.fillText("Block B", 364, yB + 27);
+
+      // Cable segments
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xA + 56, 106);
+      ctx.lineTo(335, 106);
+      ctx.lineTo(374, yPulleyB);
+      ctx.arc(388, yPulleyB, 14, Math.PI, 0, true);
+      ctx.lineTo(402, 35);
+      ctx.moveTo(388, yPulleyB + 14);
+      ctx.lineTo(388, yB);
+      ctx.stroke();
+
+      drawArrow(xA + 28, 76, vA * 14, 0, "#22c55e", 2.5, "v_A");
+      drawArrow(430, yB + 22, 0, vB * 18, "#f43f5e", 2.5, "v_B");
+
       setTelemetry("Block A Speed v_A:", vA.toFixed(2) + " m/s",
                    "Block B Speed v_B:", vB.toFixed(2) + " m/s",
-                   "Constraint Ratio:", "v_A + 2 v_B = 0",
+                   "Constraint Eq:", "v_A + 2 v_B = 0",
                    "Block B Accel a_B:", (-0.5 * p2).toFixed(2) + " m/s^2");
 
     } else if (MODE === "kinetics_drag") {
@@ -313,12 +449,18 @@
       }
       var aNow = (p1 - p2 * v * v) / m;
       var vTerm = p2 > 0 ? Math.sqrt(p1 / p2) : 999;
+
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(30, 260); ctx.lineTo(490, 260); ctx.stroke();
-      var bx = 50 + ((x * 4) % 380);
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(bx, 215, 54, 44);
-      drawArrow(bx + 54, 237, p1 * 0.6, 0, "#22c55e", 2.5);
-      drawArrow(bx, 237, -p2 * v * v * 0.6, 0, "#f43f5e", 2.5);
+      drawTag("Horizontal Track (Smooth)", 260, 284, "#94a3b8", "center");
+
+      var bx = 70 + ((x * 4) % 330);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(bx, 210, 64, 48);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("m = 10kg", bx + 6, 238);
+
+      drawArrow(bx + 64, 234, p1 * 0.65, 0, "#22c55e", 2.6, "F_0 (Thrust)");
+      drawArrow(bx, 234, -p2 * v * v * 0.65, 0, "#f43f5e", 2.6, "F_d (Drag)");
+
       setTelemetry("Speed v(t):", v.toFixed(2) + " m/s",
                    "Net Accel a(t):", aNow.toFixed(2) + " m/s^2",
                    "Drag Force F_d:", (p2 * v * v).toFixed(1) + " N",
@@ -330,36 +472,53 @@
       var an = (p1 * p1) / R;
       var vOpt = Math.sqrt(R * 9.81 * Math.tan(rad));
       var ang = (t * p1 * 0.12) % (2 * Math.PI);
-      ctx.strokeStyle = "#475569"; ctx.lineWidth = 14;
+
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 16;
       ctx.beginPath(); ctx.arc(cx, cy, 125, 0, 2 * Math.PI); ctx.stroke();
+      ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Center O (R = 45 m)", cx, cy + 22, "#94a3b8", "center");
+
       var vx = cx + 125 * Math.cos(ang), vy = cy + 125 * Math.sin(ang);
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(vx, vy, 9, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(vx, vy, -Math.sin(ang) * p1 * 2.5, Math.cos(ang) * p1 * 2.5, "#22c55e", 2.4);
-      drawArrow(vx, vy, -Math.cos(ang) * an * 8, -Math.sin(ang) * an * 8, "#f97316", 2.4);
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(vx, vy, 10, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Car P", vx + 12, vy - 10, "#facc15", "left");
+
+      drawArrow(vx, vy, -Math.sin(ang) * p1 * 2.5, Math.cos(ang) * p1 * 2.5, "#22c55e", 2.5, "v");
+      drawArrow(vx, vy, -Math.cos(ang) * an * 8, -Math.sin(ang) * an * 8, "#f97316", 2.5, "a_n");
+
       setTelemetry("Normal Accel a_n:", an.toFixed(2) + " m/s^2",
                    "Zero-Friction Speed:", vOpt.toFixed(2) + " m/s",
-                   "Bank Angle:", p2.toFixed(0) + " deg",
-                   "Tendency:", p1 > vOpt ? "Slides Upward" : "Slides Downward");
+                   "Bank Angle theta:", p2.toFixed(0) + " deg",
+                   "Friction Tendency:", p1 > vOpt ? "Prevents Sliding Up" : "Prevents Sliding Down");
 
     } else if (MODE === "com_system") {
       var m1 = 4, m2 = 4 * p2;
       var aG = p1 / (m1 + m2);
-      var xG = 90 + 0.5 * aG * t * t * 15;
-      if (xG > 400) xG = 90 + ((xG - 90) % 310);
+      var xG = 110 + 0.5 * aG * t * t * 15;
+      if (xG > 380) xG = 110 + ((xG - 110) % 270);
       var osc = 18 * Math.sin(3.5 * t);
-      var x1 = xG - 45 - osc * (m2 / (m1 + m2));
-      var x2 = xG + 45 + osc * (m1 / (m1 + m2));
-      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(30, 240); ctx.lineTo(490, 240); ctx.stroke();
-      ctx.strokeStyle = "#38bdf8"; ctx.beginPath(); ctx.moveTo(x1 + 18, 222); ctx.lineTo(x2 - 18, 222); ctx.stroke();
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(x1 - 18, 204, 36, 36);
-      ctx.fillStyle = "#f97316"; ctx.fillRect(x2 - 22, 198, 44, 42);
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(xG, 222, 6, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(x2 + 22, 218, p1 * 1.1, 0, "#22c55e", 2.5);
+      var x1 = xG - 52 - osc * (m2 / (m1 + m2));
+      var x2 = xG + 52 + osc * (m1 / (m1 + m2));
+
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(30, 245); ctx.lineTo(490, 245); ctx.stroke();
+
+      drawSpring(x1 + 22, 224, x2 - 24, 224, 8, 8, "#94a3b8");
+
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(x1 - 22, 202, 44, 42);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("m1", x1 - 10, 227);
+
+      ctx.fillStyle = "#f97316"; ctx.fillRect(x2 - 24, 196, 48, 48);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("m2", x2 - 10, 225);
+
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(xG, 224, 6.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("COM (G)", xG, 184, "#facc15", "center");
+
+      drawArrow(x2 + 24, 220, p1 * 1.1, 0, "#22c55e", 2.6, "F_ext");
+
       setTelemetry("System Accel a_G:", aG.toFixed(2) + " m/s^2",
                    "Total Mass (m1+m2):", (m1 + m2).toFixed(1) + " kg",
                    "COM Speed v_G:", (aG * t).toFixed(2) + " m/s",
-                   "External Force:", p1.toFixed(1) + " N");
+                   "External Force F_ext:", p1.toFixed(1) + " N");
 
     } else if (MODE === "work_energy_block") {
       var g = 9.81, k = 120;
@@ -370,10 +529,20 @@
       }
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(30, 250); ctx.lineTo(490, 250); ctx.stroke();
-      ctx.fillStyle = "#94a3b8"; ctx.fillRect(460, 195, 14, 55);
-      var bx = Math.min(410, 50 + x * 45);
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(bx, 210, 42, 40);
-      drawArrow(bx + 42, 230, v * 8, 0, "#22c55e", 2.4);
+
+      // Wall & Spring
+      ctx.fillStyle = "#64748b"; ctx.fillRect(465, 190, 14, 60);
+      var bx = Math.min(405, 50 + x * 45);
+      var springStart = Math.max(345, bx + 48);
+      drawSpring(springStart, 230, 465, 230, 9, 10, "#94a3b8");
+      drawTag("Spring k", 415, 184, "#94a3b8", "center");
+
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(bx, 206, 48, 44);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("5 kg", bx + 11, 232);
+
+      if (v > 0.1) drawArrow(bx + 48, 220, v * 8, 0, "#22c55e", 2.5, "v");
+      if (p2 > 0 && v > 0.1) drawArrow(bx + 24, 250, -p2 * 90, 0, "#f43f5e", 2.3, "f_k");
+
       setTelemetry("Current Speed v:", v.toFixed(2) + " m/s",
                    "Displacement s:", x.toFixed(2) + " m",
                    "Kinetic Energy T:", (0.5 * 5 * v * v).toFixed(1) + " J",
@@ -387,14 +556,26 @@
       var v = Math.abs(p2 * dth);
       var px = cx + p2 * 65 * Math.sin(th);
       var py = 65 + p2 * 65 * Math.cos(th);
+
+      // Vertical Datum Line
+      ctx.save(); ctx.strokeStyle = "#38bdf8"; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(cx, 65); ctx.lineTo(cx, 355); ctx.stroke(); ctx.restore();
+      drawTag("Datum (theta = 0)", cx, 372, "#38bdf8", "center");
+
       ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, 65, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Pivot O", cx, 50, "#94a3b8", "center");
+
       ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(cx, 65); ctx.lineTo(px, py); ctx.stroke();
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 11, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(px, py, p2 * dth * Math.cos(th) * 14, -p2 * dth * Math.sin(th) * 14, "#22c55e", 2.4);
+
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 12, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Bob (2 kg)", px + 14, py - 8, "#facc15", "left");
+
+      drawArrow(px, py, p2 * dth * Math.cos(th) * 14, -p2 * dth * Math.sin(th) * 14, "#22c55e", 2.5, "v");
+
       var h = p2 * (1 - Math.cos(th));
       setTelemetry("Bob Speed |v|:", v.toFixed(2) + " m/s",
-                   "Height h:", h.toFixed(2) + " m",
+                   "Elevation h:", h.toFixed(2) + " m",
                    "Kinetic Energy T:", (0.5 * 2 * v * v).toFixed(2) + " J",
                    "Potential Energy V_g:", (2 * 9.81 * h).toFixed(2) + " J");
 
@@ -413,11 +594,20 @@
         xA = 240 + vA2 * (t - tHit) * 32;
         xB = 280 + vB2 * (t - tHit) * 32;
       }
-      ctx.strokeStyle = "#475569"; ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(500, cy); ctx.stroke();
+      ctx.strokeStyle = "#475569"; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(500, cy); ctx.stroke(); ctx.setLineDash([]);
+      drawTag("Line of Impact", 440, cy + 20, "#94a3b8", "center");
+
+      var rB = 18 + p2 * 4;
       ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(xA, cy, 18, 0, 2 * Math.PI); ctx.fill();
-      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(xB, cy, 18 + p2 * 4, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(xA, cy - 28, vA * 14, 0, "#38bdf8", 2.2);
-      drawArrow(xB, cy - 28, vB * 14, 0, "#f97316", 2.2);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 13px sans-serif"; ctx.fillText("A", xA - 4, cy + 5);
+
+      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(xB, cy, rB, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 13px sans-serif"; ctx.fillText("B", xB - 4, cy + 5);
+
+      drawArrow(xA, cy - 30, vA * 14, 0, "#38bdf8", 2.4, "v_A");
+      drawArrow(xB, cy - 36, vB * 14, 0, "#f97316", 2.4, "v_B");
+
       setTelemetry("Post-Impact v_A':", vA2.toFixed(2) + " m/s",
                    "Post-Impact v_B':", vB2.toFixed(2) + " m/s",
                    "Total Momentum:", (mA * vA + mB * vB).toFixed(2) + " N*s",
@@ -432,28 +622,47 @@
       var py = cy - b * Math.sin(ang);
       var r = Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy)) / 45;
       var v = (p2 * 3.5 * p1) / Math.max(0.4, r);
+
       ctx.strokeStyle = "#475569"; ctx.setLineDash([4,4]);
       ctx.beginPath(); ctx.ellipse(cx - a * ecc, cy, a, b, 0, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 2 * Math.PI); ctx.fill();
-      ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(px, py, 6, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(cx, cy, px - cx, py - cy, "#a855f7", 1.8);
+
+      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Central Body O", cx, cy + 28, "#f97316", "center");
+
+      drawArrow(cx, cy, px - cx, py - cy, "#a855f7", 2.0, "r");
+      drawArrow(px, py, -Math.sin(ang) * v * 8, -Math.cos(ang) * v * 8, "#22c55e", 2.5, "v");
+
+      ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(px, py, 6.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Satellite P", px + 10, py - 8, "#38bdf8", "left");
+
       setTelemetry("Orbital Radius r:", r.toFixed(2) + " m",
                    "Orbital Speed v:", v.toFixed(2) + " m/s",
-                   "Specific H_O:", (r * v).toFixed(2) + " m^2/s",
+                   "Specific H_O = r*v:", (r * v).toFixed(2) + " m^2/s",
                    "Eccentricity (e):", ecc.toFixed(2));
 
     } else if (MODE === "fixed_axis_rb") {
       var th = p1 * t + 0.5 * p2 * t * t;
       var w = p1 + p2 * t;
       var R = 115;
+
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke();
+      ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Fixed Axis O", cx, cy + 22, "#94a3b8", "center");
+
       var px = cx + R * Math.cos(th), py = cy - R * Math.sin(th);
-      ctx.strokeStyle = "#94a3b8"; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+
+      drawArrow(px, py, -Math.sin(th) * w * 14, -Math.cos(th) * w * 14, "#22c55e", 2.5, "v_P");
+      drawArrow(px, py, -Math.cos(th) * w * w * 6, Math.sin(th) * w * w * 6, "#f97316", 2.3, "a_n");
+      drawArrow(px, py, -Math.sin(th) * p2 * 18, -Math.cos(th) * p2 * 18, "#38bdf8", 2.3, "a_t");
+
       ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(px, py, -Math.sin(th) * w * 14, -Math.cos(th) * w * 14, "#22c55e", 2.4);
+      drawTag("Rim P", px + 10, py - 8, "#facc15", "left");
+
       setTelemetry("Angular Speed w:", w.toFixed(2) + " rad/s",
-                   "Rim Speed v:", (w * 1.5).toFixed(2) + " m/s",
+                   "Rim Speed v_P:", (w * 1.5).toFixed(2) + " m/s",
                    "Tangential Accel a_t:", (p2 * 1.5).toFixed(2) + " m/s^2",
                    "Normal Accel a_n:", (w * w * 1.5).toFixed(2) + " m/s^2");
 
@@ -462,47 +671,90 @@
       var Lpx = p2 * 65;
       var xA = 120 + Lpx * Math.cos(th);
       var yB = 320 - Lpx * Math.sin(th);
+
+      // Wall & Floor
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(120, 60); ctx.lineTo(120, 320); ctx.lineTo(440, 320); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(120, 50); ctx.lineTo(120, 320); ctx.lineTo(450, 320); ctx.stroke();
+      drawTag("Vertical Wall", 75, 180, "#94a3b8", "center");
+      drawTag("Horizontal Floor", 280, 344, "#94a3b8", "center");
+
+      // Dashed perpendiculars to ICZZ
+      ctx.save(); ctx.strokeStyle = "#f43f5e"; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(xA, 320); ctx.lineTo(xA, yB); ctx.lineTo(120, yB); ctx.stroke(); ctx.restore();
+
+      // Bar AB
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(xA, 320); ctx.lineTo(120, yB); ctx.stroke();
-      ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(xA, yB, 6, 0, 2 * Math.PI); ctx.fill();
-      ctx.fillText("ICZZ", xA + 8, yB - 6);
+
+      // Collars A and B
+      ctx.fillStyle = "#facc15"; ctx.fillRect(xA - 8, 312, 16, 16);
+      drawTag("Collar A", xA, 344, "#facc15", "center");
+
+      ctx.fillStyle = "#facc15"; ctx.fillRect(112, yB - 8, 16, 16);
+      drawTag("Collar B", 82, yB + 4, "#facc15", "right");
+
+      // Velocity vectors
+      drawArrow(xA, 308, 45, 0, "#22c55e", 2.4, "v_A");
+      drawArrow(134, yB, 0, 45, "#22c55e", 2.4, "v_B");
+
+      // ICZZ Point
+      ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(xA, yB, 6.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("ICZZ", xA + 10, yB - 8, "#f43f5e", "left");
+
       setTelemetry("Bar Angle (theta):", (th * 180 / Math.PI).toFixed(1) + " deg",
-                   "Collar A Speed:", (p1 * p2 * Math.sin(th)).toFixed(2) + " m/s",
-                   "Collar B Speed:", (p1 * p2 * Math.cos(th)).toFixed(2) + " m/s",
-                   "ICZZ Location:", "(x_A, y_B)");
+                   "Collar A Speed v_A:", (p1 * p2 * Math.sin(th)).toFixed(2) + " m/s",
+                   "Collar B Speed v_B:", (p1 * p2 * Math.cos(th)).toFixed(2) + " m/s",
+                   "ICZZ Coordinates:", "(x_A, y_B)");
 
     } else if (MODE === "rolling_wheel_acc") {
-      var R = 52;
+      var R = 54;
       var vG = Math.max(0.2, p1 + p2 * t);
-      var xG = 80 + ((p1 * t + 0.5 * p2 * t * t) * 28) % 340;
+      var xG = 85 + ((p1 * t + 0.5 * p2 * t * t) * 28) % 330;
+      var yG = 265 - R;
       var th = xG / R;
+
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(20, 260); ctx.lineTo(500, 260); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(20, 265); ctx.lineTo(500, 265); ctx.stroke();
+
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(xG, 260 - R, R, 0, 2 * Math.PI); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(xG, 260 - R); ctx.lineTo(xG + R * Math.cos(th), 260 - R + R * Math.sin(th)); ctx.stroke();
-      drawArrow(xG, 260 - R, vG * 14, 0, "#22c55e", 2.4);
-      drawArrow(xG, 260 - 2 * R, 2 * vG * 14, 0, "#facc15", 2.2);
+      ctx.beginPath(); ctx.arc(xG, yG, R, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xG, yG); ctx.lineTo(xG + R * Math.cos(th), yG + R * Math.sin(th)); ctx.stroke();
+
+      ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(xG, yG, 4.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Center G", xG - 10, yG + 18, "#38bdf8", "right");
+
+      drawArrow(xG, yG, vG * 13, 0, "#22c55e", 2.5, "v_G");
+      drawArrow(xG, yG - R, 2 * vG * 13, 0, "#facc15", 2.4, "v_top = 2 v_G");
+      drawArrow(xG, 265, 0, -38, "#f43f5e", 2.4, "a_C = w^2 R");
+
       setTelemetry("Center Speed v_G:", vG.toFixed(2) + " m/s",
-                   "Top Point Speed v_top:", (2 * vG).toFixed(2) + " m/s",
+                   "Top Point Speed:", (2 * vG).toFixed(2) + " m/s",
                    "Angular Accel alpha:", (p2 / 0.5).toFixed(2) + " rad/s^2",
-                   "Contact Point Accel:", ((vG * vG) / 0.5).toFixed(2) + " m/s^2");
+                   "Contact Accel a_C:", ((vG * vG) / 0.5).toFixed(2) + " m/s^2");
 
     } else if (MODE === "coriolis_arm") {
       var th = p1 * t;
-      var r = Math.min(165, 30 + p2 * t * 28);
+      var r = Math.min(165, 32 + p2 * t * 28);
       var px = cx + r * Math.cos(th), py = cy - r * Math.sin(th);
+
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 175 * Math.cos(th), cy - 175 * Math.sin(th)); ctx.stroke();
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 7, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 178 * Math.cos(th), cy - 178 * Math.sin(th)); ctx.stroke();
+      drawTag("Rotating Arm (Omega)", cx + 120 * Math.cos(th), cy - 120 * Math.sin(th) + 22, "#38bdf8", "center");
+
+      ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Pivot O", cx, cy + 22, "#94a3b8", "center");
+
       var aCor = 2 * p1 * p2;
-      drawArrow(px, py, -Math.sin(th) * aCor * 10, -Math.cos(th) * aCor * 10, "#f43f5e", 2.5);
+      drawArrow(px, py, Math.cos(th) * p2 * 28, -Math.sin(th) * p2 * 28, "#22c55e", 2.4, "v_rel");
+      drawArrow(px, py, -Math.sin(th) * aCor * 10, -Math.cos(th) * aCor * 10, "#f43f5e", 2.5, "a_Cor");
+
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(px, py, 7.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Slider P", px + 10, py - 8, "#facc15", "left");
+
       setTelemetry("Coriolis Accel 2*w*v_rel:", aCor.toFixed(2) + " m/s^2",
                    "Centripetal w^2*r:", (p1 * p1 * (r / 45)).toFixed(2) + " m/s^2",
                    "Slider Radius r:", (r / 45).toFixed(2) + " m",
-                   "Arm Angle:", ((th * 180 / Math.PI) % 360).toFixed(1) + " deg");
+                   "Arm Angle theta:", ((th * 180 / Math.PI) % 360).toFixed(1) + " deg");
 
     } else if (MODE === "tipping_block") {
       var m = 15, g = 9.81, muS = 0.45;
@@ -510,15 +762,23 @@
       var fTip = (m * g) / (2 * p2);
       var status = p1 < Math.min(fSlip, fTip) ? "Equilibrium (At Rest)" : (fTip < fSlip ? "Tips Over!" : "Slides!");
       var tilt = (p1 >= fTip && fTip <= fSlip) ? Math.min(0.45, 0.08 * t) : 0;
-      var slide = (p1 >= fSlip && fSlip < fTip) ? Math.min(160, 12 * t) : 0;
+      var slide = (p1 >= fSlip && fSlip < fTip) ? Math.min(150, 12 * t) : 0;
+
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(30, 290); ctx.lineTo(490, 290); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(30, 295); ctx.lineTo(490, 295); ctx.stroke();
+
+      var wBox = 64, hBox = 64 * p2;
       ctx.save();
-      ctx.translate(220 + slide, 290);
+      ctx.translate(230 + slide, 295);
       ctx.rotate(tilt);
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(-60, -60 * p2, 60, 60 * p2);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(-wBox, -hBox, wBox, hBox);
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(-wBox / 2, -hBox / 2, 5, 0, 2 * Math.PI); ctx.fill();
       ctx.restore();
-      drawArrow(110 + slide, 290 - 45 * p2, p1 * 0.6, 0, "#22c55e", 2.5);
+
+      drawTag("Crate (15 kg)", 198 + slide, 295 - hBox - 10, "#38bdf8", "center");
+      drawArrow(166 + slide - p1 * 0.65, 295 - 0.75 * hBox, p1 * 0.65, 0, "#22c55e", 2.6, "Push P");
+      drawArrow(215 + slide, 295, -Math.min(p1, fSlip) * 0.65, 0, "#f43f5e", 2.4, "Friction f_s");
+
       setTelemetry("System State:", status,
                    "Slip Threshold (mu*N):", fSlip.toFixed(1) + " N",
                    "Tip Threshold (mgb/2h):", fTip.toFixed(1) + " N",
@@ -528,13 +788,25 @@
       var th0 = p1 * Math.PI / 180;
       var wn = Math.sqrt((9.81 * p2) / (0.15 + p2 * p2));
       var th = th0 * Math.cos(wn * t);
-      var px = cx + 135 * Math.sin(th), py = 70 + 135 * Math.cos(th);
+      var dth = -th0 * wn * Math.sin(wn * t);
+      var px = cx + 145 * Math.sin(th), py = 70 + 145 * Math.cos(th);
+      var gx = cx + (145 * (p2 / 1.5)) * Math.sin(th), gy = 70 + (145 * (p2 / 1.5)) * Math.cos(th);
+
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.moveTo(cx, 70); ctx.lineTo(px, py); ctx.stroke();
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(cx, 70, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Rigid Bar", px + 10, py, "#38bdf8", "left");
+
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(cx, 70, 5.5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Pivot O", cx, 54, "#facc15", "center");
+
+      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(gx, gy, 6, 0, 2 * Math.PI); ctx.fill();
+      drawTag("COM G", gx - 12, gy, "#f97316", "right");
+
+      drawArrow(gx, gy, dth * Math.cos(th) * 28, -dth * Math.sin(th) * 28, "#22c55e", 2.4, "v_G");
+
       setTelemetry("Natural Freq w_n:", wn.toFixed(2) + " rad/s",
-                   "Swing Angle:", (th * 180 / Math.PI).toFixed(1) + " deg",
-                   "Angular Speed w:", (-th0 * wn * Math.sin(wn * t)).toFixed(2) + " rad/s",
+                   "Swing Angle theta:", (th * 180 / Math.PI).toFixed(1) + " deg",
+                   "Angular Speed w:", dth.toFixed(2) + " rad/s",
                    "Pivot Offset d:", p2.toFixed(2) + " m");
 
     } else if (MODE === "rolling_incline") {
@@ -542,42 +814,65 @@
       var aNoSlip = (2 / 3) * 9.81 * Math.sin(rad);
       var muReq = (1 / 3) * Math.tan(rad);
       var rolls = p2 >= muReq;
-      var s = Math.min(260, 0.5 * aNoSlip * t * t * 18);
+      var s = Math.min(250, 0.5 * aNoSlip * t * t * 18);
+
       ctx.save(); ctx.translate(90, 110); ctx.rotate(rad);
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(360, 0); ctx.stroke();
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(30 + s, -28, 28, 0, 2 * Math.PI); ctx.stroke();
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(30 + s, -28, 4, 0, 2 * Math.PI); ctx.fill();
       ctx.restore();
-      setTelemetry("Mode:", rolls ? "Rolls Without Slip" : "Slips While Rolling",
+
+      var gx = 90 + (30 + s) * Math.cos(rad) + 28 * Math.sin(rad);
+      var gy = 110 + (30 + s) * Math.sin(rad) - 28 * Math.cos(rad);
+      drawTag("Cylinder G", gx, gy - 34, "#38bdf8", "center");
+      drawArrow(gx, gy, Math.cos(rad) * 35, Math.sin(rad) * 35, "#22c55e", 2.4, "v_G");
+      drawArrow(gx - 28 * Math.sin(rad), gy + 28 * Math.cos(rad), -Math.cos(rad) * 32, -Math.sin(rad) * 32, "#f43f5e", 2.4, "f");
+
+      setTelemetry("Rolling State:", rolls ? "Rolls Without Slip" : "Slips While Rolling",
                    "Min Friction mu_req:", muReq.toFixed(3),
                    "Center Accel a_G:", aNoSlip.toFixed(2) + " m/s^2",
-                   "Incline Angle:", p1.toFixed(0) + " deg");
+                   "Incline Angle theta:", p1.toFixed(0) + " deg");
 
     } else if (MODE === "rb_work_energy") {
       var vBot = Math.sqrt((2 * 9.81 * p2) / (1 + p1));
       var frac = Math.min(1, t / 3.5);
       var vNow = vBot * frac;
+
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(70, 100); ctx.lineTo(340, 290); ctx.lineTo(480, 290); ctx.stroke();
+      drawTag("Ramp Track", 170, 215, "#94a3b8", "right");
+
       var bx = 70 + frac * 340, by = frac < 0.78 ? 100 + (frac / 0.78) * 190 - 22 : 268;
       ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(bx, by, 22, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Rolling Body", bx, by - 30, "#f97316", "center");
+      drawArrow(bx, by, 38, frac < 0.78 ? 26 : 0, "#22c55e", 2.4, "v_G");
+
       setTelemetry("Bottom Speed v_2:", vBot.toFixed(2) + " m/s",
                    "Translational KE %:", (100 / (1 + p1)).toFixed(1) + " %",
                    "Rotational KE %:", ((100 * p1) / (1 + p1)).toFixed(1) + " %",
-                   "Current Speed:", vNow.toFixed(2) + " m/s");
+                   "Current Speed v_G:", vNow.toFixed(2) + " m/s");
 
     } else if (MODE === "rb_ang_momentum") {
       var factor = 1 + (p2 - 1) * Math.min(1, t / 4);
       var wNow = p1 / (factor * factor);
       var th = p1 * t * 0.7;
       var arm = 55 * factor;
+
+      var x1 = cx - arm * Math.cos(th), y1 = cy - arm * Math.sin(th);
+      var x2 = cx + arm * Math.cos(th), y2 = cy + arm * Math.sin(th);
+
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(cx - arm * Math.cos(th), cy - arm * Math.sin(th));
-      ctx.lineTo(cx + arm * Math.cos(th), cy + arm * Math.sin(th)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      drawTag("Pivot O", cx, cy + 22, "#94a3b8", "center");
+
       ctx.fillStyle = "#facc15";
-      ctx.beginPath(); ctx.arc(cx - arm * Math.cos(th), cy - arm * Math.sin(th), 9, 0, 2 * Math.PI); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx + arm * Math.cos(th), cy + arm * Math.sin(th), 9, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.arc(x1, y1, 9, 0, 2 * Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.arc(x2, y2, 9, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Mass m", x2 + 12, y2 - 8, "#facc15", "left");
+      drawArrow(x2, y2, -Math.sin(th) * wNow * 14, Math.cos(th) * wNow * 14, "#22c55e", 2.4, "v_tip");
+
       setTelemetry("Current Omega w:", wNow.toFixed(2) + " rad/s",
                    "Final Omega w_2:", (p1 / (p2 * p2)).toFixed(2) + " rad/s",
                    "Angular Momentum H_O:", "Conserved",
@@ -588,25 +883,44 @@
       var IG = (1 / 12) * mBar * L * L;
       var w2 = (mBall * vBall * p1 * (1 + p2)) / (IG + mBall * p1 * p1);
       var th = t > 2 ? Math.min(0.8, w2 * (t - 2) * 0.35) : 0;
-      var bx = t <= 2 ? 120 + (t / 2) * 140 : 260 - (t - 2) * 25;
-      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(cx, 80); ctx.lineTo(cx + 150 * Math.sin(th), 80 + 150 * Math.cos(th)); ctx.stroke();
-      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(bx, 80 + p1 * 75, 8, 0, 2 * Math.PI); ctx.fill();
+      var bx = t <= 2 ? 110 + (t / 2) * 145 : 255 - (t - 2) * 28;
+
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(cx, 75); ctx.lineTo(cx + 150 * Math.sin(th), 75 + 150 * Math.cos(th)); ctx.stroke();
+      drawTag("Bar (L = 2 m)", cx + 150 * Math.sin(th) + 12, 75 + 150 * Math.cos(th), "#38bdf8", "left");
+
+      ctx.fillStyle = "#94a3b8"; ctx.beginPath(); ctx.arc(cx, 75, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Pivot O", cx, 58, "#94a3b8", "center");
+
+      // Center of percussion marker at 2/3 L
+      var cpX = cx + 100 * Math.sin(th), cpY = 75 + 100 * Math.cos(th);
+      ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(cpX, cpY, 5, 0, 2 * Math.PI); ctx.fill();
+      drawTag("COP (2L/3)", cpX + 10, cpY, "#f43f5e", "left");
+
+      var by = 75 + p1 * 75;
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Ball", bx, by - 14, "#facc15", "center");
+
       setTelemetry("Post-Impact Omega:", w2.toFixed(2) + " rad/s",
                    "Center of Percussion:", ((2 / 3) * L).toFixed(2) + " m",
-                   "Impact Offset d:", p1.toFixed(2) + " m",
+                   "Impact Distance d:", p1.toFixed(2) + " m",
                    "Restitution e:", p2.toFixed(2));
 
     } else if (MODE === "gimbal_3d") {
       var prec = p2 * t;
-      var spin = p1 * t;
       ctx.strokeStyle = "#475569"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(cx, cy, 130, 48, 0, 0, 2 * Math.PI); ctx.stroke();
+      drawTag("Precession Orbit (Omega_p)", cx, cy + 68, "#94a3b8", "center");
+
       var rx = cx + 110 * Math.cos(prec), ry = cy + 40 * Math.sin(prec);
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(rx, ry); ctx.stroke();
+      drawTag("Pivot O", cx, cy - 14, "#94a3b8", "center");
+
       ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(rx, ry, 18, 0, 2 * Math.PI); ctx.fill();
-      drawArrow(rx, ry, 45 * Math.cos(prec), 18 * Math.sin(prec), "#22c55e", 2.4);
+      drawTag("Rotor (w_s)", rx, ry - 26, "#f97316", "center");
+      drawArrow(rx, ry, 45 * Math.cos(prec), 18 * Math.sin(prec), "#22c55e", 2.5, "alpha_trans");
+
       setTelemetry("Total |omega|:", Math.sqrt(p1 * p1 + p2 * p2).toFixed(2) + " rad/s",
                    "Transport |alpha|:", (p1 * p2).toFixed(2) + " rad/s^2",
                    "Spin Rate w_s:", p1.toFixed(1) + " rad/s",
@@ -617,13 +931,19 @@
       var Mdyn = p2 * p1 * p1;
       ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(110, cy); ctx.lineTo(410, cy); ctx.stroke();
+      drawTag("Bearing A", 110, cy + 26, "#94a3b8", "center");
+      drawTag("Bearing B", 410, cy + 26, "#94a3b8", "center");
+
       var off = 42 * Math.sin(th);
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(220, cy - off); ctx.lineTo(300, cy + off); ctx.stroke();
-      drawArrow(110, cy, 0, -Mdyn * 0.45 * Math.sin(th), "#f43f5e", 2.4);
-      drawArrow(410, cy, 0, Mdyn * 0.45 * Math.sin(th), "#f43f5e", 2.4);
+      drawTag("Skewed Rotor", 260, cy - 55, "#38bdf8", "center");
+
+      drawArrow(110, cy, 0, -Mdyn * 0.45 * Math.sin(th), "#f43f5e", 2.5, "R_A");
+      drawArrow(410, cy, 0, Mdyn * 0.45 * Math.sin(th), "#f43f5e", 2.5, "R_B");
+
       setTelemetry("Dynamic Moment I_xy*w^2:", Mdyn.toFixed(1) + " N*m",
-                   "Bearing Reaction:", (Mdyn / 1.5).toFixed(1) + " N",
+                   "Bearing Reaction R:", (Mdyn / 1.5).toFixed(1) + " N",
                    "Shaft Speed w:", p1.toFixed(1) + " rad/s",
                    "Product I_xy:", p2.toFixed(2) + " kg*m^2");
 
@@ -633,10 +953,18 @@
       var omegaP = (m * g * p2) / HG;
       var ang = omegaP * t;
       var gx = cx + 115 * Math.cos(ang), gy = cy + 45 * Math.sin(ang);
+
       ctx.strokeStyle = "#475569"; ctx.beginPath(); ctx.ellipse(cx, cy, 115, 45, 0, 0, 2 * Math.PI); ctx.stroke();
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(gx, gy); ctx.stroke();
+      drawTag("Support Pivot O", cx, cy - 16, "#94a3b8", "center");
+
       ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(gx, gy, 16, 0, 2 * Math.PI); ctx.fill();
+      drawTag("Flywheel G", gx, gy - 24, "#facc15", "center");
+
+      drawArrow(gx, gy, 0, 48, "#f43f5e", 2.4, "W = mg");
+      drawArrow(gx, gy, -Math.sin(ang) * 42, Math.cos(ang) * 18, "#22c55e", 2.4, "v_prec");
+
       setTelemetry("Precession Rate Omega_p:", omegaP.toFixed(2) + " rad/s",
                    "Spin Momentum H_G:", HG.toFixed(2) + " N*m*s",
                    "Gravity Torque M_O:", (m * g * p2).toFixed(2) + " N*m",
@@ -645,33 +973,50 @@
     } else if (MODE === "vib_undamped") {
       var wn = Math.sqrt(p1 / p2);
       var x = 75 * Math.cos(wn * t);
+      var v = -75 * wn * Math.sin(wn * t);
+
+      // Equilibrium reference line
+      ctx.save(); ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(278, 120); ctx.lineTo(278, 275); ctx.stroke(); ctx.restore();
+      drawTag("Equilibrium (x = 0)", 278, 112, "#94a3b8", "center");
+
       ctx.fillStyle = "#64748b"; ctx.fillRect(40, 145, 16, 100);
-      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(56, 195); ctx.lineTo(250 + x, 195); ctx.stroke();
+      drawSpring(56, 195, 250 + x, 195, 10, 12, "#38bdf8");
+      drawTag("Spring k", 145, 172, "#38bdf8", "center");
+
       ctx.fillStyle = "#f97316"; ctx.fillRect(250 + x, 165, 56, 60);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("m", 273 + x, 199);
+      drawArrow(278 + x, 152, v * 0.25, 0, "#22c55e", 2.4, "v(t)");
+
       setTelemetry("Natural Freq w_n:", wn.toFixed(2) + " rad/s",
                    "Period tau_n:", ((2 * Math.PI) / wn).toFixed(2) + " s",
                    "Displacement x(t):", (x / 75).toFixed(2) + " m",
-                   "Velocity v(t):", ((-75 * wn * Math.sin(wn * t)) / 75).toFixed(2) + " m/s");
+                   "Velocity v(t):", (v / 75).toFixed(2) + " m/s");
 
     } else if (MODE === "vib_damped_forced") {
       var r = p2, z = p1;
       var mf = 1 / Math.sqrt(Math.pow(1 - r * r, 2) + Math.pow(2 * z * r, 2));
       var amp = Math.min(110, 26 * mf);
       var y = amp * Math.sin(r * 4 * t);
+
       ctx.strokeStyle = "#475569"; ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(490, cy); ctx.stroke();
-      ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2.5; ctx.beginPath();
+      drawTag("Equilibrium Axis (x = 0)", 110, cy + 20, "#94a3b8", "center");
+
+      ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2.6; ctx.beginPath();
       for (var i = 0; i <= 200; i++) {
         var px = 40 + i * 2.2;
         var py = cy - amp * Math.sin(r * 4 * (t - (200 - i) * 0.015));
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
       ctx.stroke();
+
       ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(480, cy - y, 8, 0, 2 * Math.PI); ctx.fill();
+      drawTag("x(t)", 465, cy - y - 14, "#facc15", "right");
+
       setTelemetry("Magnification Factor:", mf.toFixed(2),
                    "Damping Ratio zeta:", z.toFixed(2),
                    "Freq Ratio w/w_n:", r.toFixed(2),
-                   "Regime:", z < 1 ? "Underdamped" : (z === 1 ? "Critically Damped" : "Overdamped"));
+                   "Damping Regime:", z < 1 ? "Underdamped" : (z === 1 ? "Critically Damped" : "Overdamped"));
 
     } else {
       // vib_analog_rlc
@@ -679,11 +1024,19 @@
       var tr = Math.sqrt((1 + Math.pow(2 * z * r, 2)) / (Math.pow(1 - r * r, 2) + Math.pow(2 * z * r, 2)));
       var amp = Math.min(95, 32 * tr);
       var y = amp * Math.sin(r * 3.5 * t);
-      ctx.fillStyle = "#38bdf8"; ctx.fillRect(110, 175 - y, 70, 44);
-      ctx.fillStyle = "#f97316"; ctx.fillRect(330, 175 - y, 70, 44);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "13px sans-serif";
-      ctx.fillText("Mechanical (m-c-k)", 92, 110);
-      ctx.fillText("Electrical (L-R-1/C)", 312, 110);
+
+      ctx.save(); ctx.strokeStyle = "#475569"; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(40, 197); ctx.lineTo(480, 197); ctx.stroke(); ctx.restore();
+      drawTag("Equilibrium Datum", 260, 218, "#94a3b8", "center");
+
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(110, 175 - y, 74, 44);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("Mass m", 124, 201 - y);
+      drawTag("Mechanical (m-c-k)", 147, 72, "#38bdf8", "center");
+
+      ctx.fillStyle = "#f97316"; ctx.fillRect(330, 175 - y, 74, 44);
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("Charge q", 340, 201 - y);
+      drawTag("Electrical (L-R-1/C)", 367, 72, "#f97316", "center");
+
       setTelemetry("Transmissibility TR:", tr.toFixed(2),
                    "Isolation Active?:", r > 1.414 ? "Yes (w > sqrt(2)*w_n)" : "No (Amplifying)",
                    "Mechanical <-> Electrical:", "m<->L, c<->R, k<->1/C",
