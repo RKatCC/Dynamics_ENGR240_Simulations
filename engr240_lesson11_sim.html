@@ -580,18 +580,19 @@
 
     } else if (MODE === "central_impact") {
       var vA1 = 4.0, vB1 = -2.0, mA = 2.0, mB = 2.0 * p2;
-      var tHit = 2.5;
+      var tHit = 1.4;
+      var pxScale = 26;
       var vA2 = (mA * vA1 + mB * vB1 - mB * p1 * (vA1 - vB1)) / (mA + mB);
       var vB2 = vA2 + p1 * (vA1 - vB1);
       var xA, xB, vA, vB;
       if (t < tHit) {
         vA = vA1; vB = vB1;
-        xA = 240 + vA1 * (t - tHit) * 32;
-        xB = 280 + vB1 * (t - tHit) * 32;
+        xA = 242 + vA1 * (t - tHit) * pxScale;
+        xB = 278 + vB1 * (t - tHit) * pxScale;
       } else {
         vA = vA2; vB = vB2;
-        xA = 240 + vA2 * (t - tHit) * 32;
-        xB = 280 + vB2 * (t - tHit) * 32;
+        xA = 242 + vA2 * (t - tHit) * pxScale;
+        xB = 278 + vB2 * (t - tHit) * pxScale;
       }
       ctx.strokeStyle = "#475569"; ctx.setLineDash([4,4]);
       ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(500, cy); ctx.stroke(); ctx.setLineDash([]);
