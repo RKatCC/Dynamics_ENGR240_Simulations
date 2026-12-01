@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENGR 240 Lesson 2: Particle Rectilinear Kinematics Simulator</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; }
+  .container { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+  h2 { margin: 0 0 6px 0; font-size: 1.25rem; color: #1e3a8a; }
+  p.sub { margin: 0 0 16px 0; font-size: 0.9rem; color: #475569; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; background: #f1f5f9; padding: 14px; border-radius: 8px; margin-bottom: 16px; }
+  .ctrl-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+  label { font-weight: 600; color: #334155; }
+  select, input[type="range"] { width: 100%; }
+  .readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .card { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px; text-align: center; }
+  .card .val { font-size: 1.15rem; font-weight: 700; color: #1d4ed8; }
+  .card .lbl { font-size: 0.78rem; color: #475569; }
+  svg { width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; }
+  .btn-row { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  button { background: #1d4ed8; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+  button.secondary { background: #64748b; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>ENGR 240 — Lesson 2: Rectilinear Kinematics &amp; Variable Acceleration</h2>
+  <p class="sub">Steeneken Ch. 5.1–5.3 | Compare constant deceleration, linear jerk <em>a(t) = -kt</em>, and quadratic drag <em>a(v) = -cv&sup2;</em>.</p>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <label for="model">Acceleration Law</label>
+      <select id="model">
+        <option value="const">Constant Deceleration: a = -a₀</option>
+        <option value="time" selected>Linear Jerk Ramp: a(t) = -k·t</option>
+        <option value="vel">Aerodynamic Drag: a(v) = -c·v²</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label for="v0">Initial Velocity v₀: <span id="v0Val">24.0</span> m/s</label>
+      <input type="range" id="v0" min="10" max="40" step="1" value="24">
+    </div>
+    <div class="ctrl-group">
+      <label for="param"><span id="paramName">Jerk Rate k</span>: <span id="paramVal">3.0</span> <span id="paramUnit">m/s³</span></label>
+      <input type="range" id="param" min="0.5" max="8.0" step="0.5" value="3.0">
+    </div>
+    <div class="ctrl-group">
+      <label for="tCursor">Inspect Time t: <span id="tVal">0.00</span> s</label>
+      <input type="range" id="tCursor" min="0" max="8" step="0.05" value="0">
+      <div class="btn-row">
+        <button id="playBtn">Play / Pause</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="readouts">
+    <div class="card"><div class="val" id="sOut">0.00 m</div><div class="lbl">Position s(t)</div></div>
+    <div class="card"><div class="val" id="vOut">24.00 m/s</div><div class="lbl">Velocity v(t)</div></div>
+    <div class="card"><div class="val" id="aOut">0.00 m/s²</div><div class="lbl">Acceleration a(t)</div></div>
+    <div class="card"><div class="val" id="stopOut">64.0 m @ 4.00 s</div><div class="lbl">Stopping Distance &amp; Time</div></div>
+  </div>
+
+  <svg id="simSvg" viewBox="0 0 900 430"></svg>
+</div>
+
+<script>
+const modelEl = document.getElementById('model');
+const v0El = document.getElementById('v0');
+const paramEl = document.getElementById('param');
+const tCursorEl = document.getElementById('tCursor');
+const svg = document.getElementById('simSvg');
+let playing = false, animId = null;
+
+function updateParamLabels() {
+  const m = modelEl.value;
+  if (m === 'const') {
+    document.getElementById('paramName').textContent = 'Deceleration a₀';
+    document.getElementById('paramUnit').textContent = 'm/s²';
+    paramEl.min = 1.0; paramEl.max = 10.0; paramEl.step = 0.5;
+  } else if (m === 'time') {
+    document.getElementById('paramName').textContent = 'Jerk Rate k';
+    document.getElementById('paramUnit').textContent = 'm/s³';
+    paramEl.min = 0.5; paramEl.max = 8.0; paramEl.step = 0.5;
+  } else {
+    document.getElementById('paramName').textContent = 'Drag Coeff c';
+    document.getElementById('paramUnit').textContent = '1/m';
+    paramEl.min = 0.01; paramEl.max = 0.15; paramEl.step = 0.01;
+    if (parseFloat(paramEl.value) > 0.2) paramEl.value = 0.05;
+  }
+}
+
+function simulate() {
+  const m = modelEl.value;
+  const v0 = parseFloat(v0El.value);
+  const p = parseFloat(paramEl.value);
+  document.getElementById('v0Val').textContent = v0.toFixed(1);
+  document.getElementById('paramVal').textContent = p.toFixed(2);
+
+  const dt = 0.01, tMax = 8.0;
+  const pts = [];
+  let t = 0, s = 0, v = v0, a = 0;
+  let tStop = null, sStop = null;
+
+  for (let i = 0; i <= Math.round(tMax / dt); i++) {
+    t = +(i * dt).toFixed(3);
+    if (m === 'const') {
+      a = v > 0 ? -p : 0;
+    } else if (m === 'time') {
+      a = v > 0 ? -p * t : 0;
+    } else {
+      a = -p * v * v;
+    }
+    pts.push({ t, s, v, a });
+    if (v > 0) {
+      let vNext = v + a * dt;
+      if (vNext <= 0) {
+        const frac = v / (v - vNext);
+        tStop = t + frac * dt;
+        sStop = s + 0.5 * v * frac * dt;
+        vNext = 0;
+      }
+      s += 0.5 * (v + vNext) * dt;
+      v = vNext;
+    }
+  }
+
+  if (m === 'vel') {
+    document.getElementById('stopOut').textContent = 'Asymptotic (v → 0)';
+  } else if (tStop !== null) {
+    document.getElementById('stopOut').textContent = `${sStop.toFixed(2)} m @ ${tStop.toFixed(2)} s`;
+  } else {
+    document.getElementById('stopOut').textContent = '> 8.0 s';
+  }
+
+  const tc = parseFloat(tCursorEl.value);
+  document.getElementById('tVal').textContent = tc.toFixed(2);
+  const idx = Math.min(pts.length - 1, Math.round(tc / dt));
+  const cur = pts[idx];
+  document.getElementById('sOut').textContent = `${cur.s.toFixed(2)} m`;
+  document.getElementById('vOut').textContent = `${cur.v.toFixed(2)} m/s`;
+  document.getElementById('aOut').textContent = `${cur.a.toFixed(2)} m/s²`;
+
+  renderSvg(pts, cur, Math.max(120, Math.ceil(pts[pts.length - 1].s / 20) * 20));
+}
+
+function renderSvg(pts, cur, sMax) {
+  let html = '';
+  // Track schematic
+  html += `<rect x="40" y="22" width="820" height="36" rx="6" fill="#e2e8f0"/>`;
+  html += `<line x1="50" y1="40" x2="850" y2="40" stroke="#94a3b8" stroke-dasharray="6,6" stroke-width="2"/>`;
+  const carX = 50 + Math.min(1, cur.s / sMax) * 780;
+  html += `<rect x="${carX - 16}" y="27" width="32" height="26" rx="5" fill="#1d4ed8"/>`;
+  html += `<text x="${carX}" y="16" font-size="11" text-anchor="middle" fill="#1e293b" font-weight="bold">s = ${cur.s.toFixed(1)} m</text>`;
+
+  // Three plots: s(t), v(t), a(t)
+  const panels = [
+    { key: 's', title: 'Position s(t) [m]', x0: 55, y0: 95, w: 245, h: 280, min: 0, max: sMax, color: '#1d4ed8' },
+    { key: 'v', title: 'Velocity v(t) [m/s]', x0: 345, y0: 95, w: 245, h: 280, min: 0, max: 42, color: '#059669' },
+    { key: 'a', title: 'Acceleration a(t) [m/s²]', x0: 635, y0: 95, w: 245, h: 280, min: -25, max: 2, color: '#dc2626' }
+  ];
+
+  panels.forEach(p => {
+    html += `<rect x="${p.x0}" y="${p.y0}" width="${p.w}" height="${p.h}" fill="#f8fafc" stroke="#cbd5e1"/>`;
+    html += `<text x="${p.x0 + p.w / 2}" y="${p.y0 - 8}" font-size="12" font-weight="bold" text-anchor="middle" fill="#0f172a">${p.title}</text>`;
+    const zeroY = p.y0 + p.h - ((0 - p.min) / (p.max - p.min)) * p.h;
+    html += `<line x1="${p.x0}" y1="${zeroY}" x2="${p.x0 + p.w}" y2="${zeroY}" stroke="#94a3b8" stroke-width="1"/>`;
+
+    let pathD = '';
+    pts.forEach((pt, i) => {
+      const px = p.x0 + (pt.t / 8.0) * p.w;
+      const clamped = Math.max(p.min, Math.min(p.max, pt[p.key]));
+      const py = p.y0 + p.h - ((clamped - p.min) / (p.max - p.min)) * p.h;
+      pathD += (i === 0 ? 'M' : 'L') + `${px.toFixed(1)},${py.toFixed(1)} `;
+    });
+    html += `<path d="${pathD}" fill="none" stroke="${p.color}" stroke-width="2.5"/>`;
+
+    const cx = p.x0 + (cur.t / 8.0) * p.w;
+    const cVal = Math.max(p.min, Math.min(p.max, cur[p.key]));
+    const cy = p.y0 + p.h - ((cVal - p.min) / (p.max - p.min)) * p.h;
+    html += `<line x1="${cx}" y1="${p.y0}" x2="${cx}" y2="${p.y0 + p.h}" stroke="#475569" stroke-dasharray="3,3"/>`;
+    html += `<circle cx="${cx}" cy="${cy}" r="5" fill="${p.color}"/>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+modelEl.addEventListener('change', () => { updateParamLabels(); simulate(); });
+v0El.addEventListener('input', simulate);
+paramEl.addEventListener('input', simulate);
+tCursorEl.addEventListener('input', simulate);
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  if (playing) {
+    const step = () => {
+      if (!playing) return;
+      let t = parseFloat(tCursorEl.value) + 0.04;
+      if (t > 8.0) t = 0;
+      tCursorEl.value = t.toFixed(2);
+      simulate();
+      animId = requestAnimationFrame(step);
+    };
+    animId = requestAnimationFrame(step);
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  playing = false;
+  tCursorEl.value = 0;
+  simulate();
+});
+
+updateParamLabels();
+simulate();
+</script>
+</body>
+</html>
