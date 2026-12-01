@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENGR 240 — Lesson 1: Reference Frames & Coordinate Basis Visualizer</title>
+  <style>
+    :root {
+      --navy: #123056;
+      --teal: #007382;
+      --amber: #c97a10;
+      --crimson: #b8293d;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d8e0ea;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 600;
+    }
+    header span {
+      font-size: 0.84rem;
+      opacity: 0.85;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.38fr 1fr;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .canvas-pane {
+      padding: 14px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #fcfdff;
+    }
+    svg#simSvg {
+      width: 100%;
+      max-width: 580px;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+    }
+    .controls-pane {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      background: #f9fbfd;
+    }
+    .panel h2 {
+      margin: 0 0 8px 0;
+      font-size: 0.88rem;
+      color: var(--navy);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .control-row {
+      margin-bottom: 10px;
+    }
+    .control-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+    }
+    select, button {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.85rem;
+      background: #fff;
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    button.primary {
+      background: var(--teal);
+      color: #fff;
+      border-color: var(--teal);
+      font-weight: 600;
+    }
+    button.primary:hover { background: #005b67; }
+    .readout-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .readout-table td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .readout-table td:first-child {
+      font-weight: 600;
+      color: var(--navy);
+      font-family: inherit;
+    }
+    .note {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ENGR 240: Coordinate Systems &amp; Rotating Reference Frames</h1>
+      <span>Steeneken Ch. 3–4 | Drone LiDAR Gimbal Tracker</span>
+    </header>
+    <div class="grid">
+      <div class="canvas-pane">
+        <!-- SVG renders natively even before JS runs, and updates dynamically via JS -->
+        <svg id="simSvg" viewBox="0 0 580 460" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="gridPattern" width="36" height="36" patternUnits="userSpaceOnUse">
+              <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#eef2f6" stroke-width="1"/>
+            </pattern>
+            <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arrowNavy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#123056"/>
+            </marker>
+            <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#007382"/>
+            </marker>
+            <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c97a10"/>
+            </marker>
+            <marker id="arrowCrimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#b8293d"/>
+            </marker>
+          </defs>
+
+          <!-- Background Grid -->
+          <rect width="580" height="460" fill="url(#gridPattern)"/>
+
+          <!-- Inertial Axes -->
+          <line x1="30" y1="260" x2="550" y2="260" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="290" y1="430" x2="290" y2="25" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="290" y1="260" x2="332" y2="260" stroke="#475569" stroke-width="2" marker-end="url(#arrowSlate)"/>
+          <text x="338" y="255" font-family="sans-serif" font-size="12" font-weight="bold" fill="#475569">i</text>
+          <line x1="290" y1="260" x2="290" y2="218" stroke="#475569" stroke-width="2" marker-end="url(#arrowSlate)"/>
+          <text x="296" y="214" font-family="sans-serif" font-size="12" font-weight="bold" fill="#475569">j</text>
+
+          <!-- Trajectory Path -->
+          <path id="trajPath" d="M 128 134 L 516.8 134" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="6 4"/>
+
+          <!-- Position Vector r -->
+          <line id="vecR" x1="290" y1="260" x2="225.2" y2="134" stroke="#123056" stroke-width="2" marker-end="url(#arrowNavy)"/>
+          <text id="lblR" x="232" y="128" font-family="sans-serif" font-size="12" font-weight="bold" fill="#123056">r</text>
+
+          <!-- Polar Unit Vectors -->
+          <g id="polarGroup">
+            <line id="vecEr" x1="225.2" y1="134" x2="204.2" y2="93.1" stroke="#007382" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+            <text id="lblEr" x="190" y="88" font-family="sans-serif" font-size="12" font-weight="bold" fill="#007382">er</text>
+            <line id="vecEth" x1="225.2" y1="134" x2="184.3" y2="155.0" stroke="#007382" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+            <text id="lblEth" x="166" y="162" font-family="sans-serif" font-size="12" font-weight="bold" fill="#007382">eθ</text>
+          </g>
+
+          <!-- Path Unit Vectors -->
+          <g id="pathGroup">
+            <line id="vecEt" x1="225.2" y1="134" x2="271.2" y2="134" stroke="#c97a10" stroke-width="2.2" marker-end="url(#arrowAmber)"/>
+            <text id="lblEt" x="275" y="128" font-family="sans-serif" font-size="12" font-weight="bold" fill="#c97a10">et</text>
+            <line id="vecEn" x1="225.2" y1="134" x2="225.2" y2="88" stroke="#c97a10" stroke-width="2.2" marker-end="url(#arrowAmber)"/>
+            <text id="lblEn" x="230" y="84" font-family="sans-serif" font-size="12" font-weight="bold" fill="#c97a10">en</text>
+          </g>
+
+          <!-- Velocity Vector -->
+          <line id="vecV" x1="225.2" y1="134" x2="272.0" y2="134" stroke="#b8293d" stroke-width="2.6" marker-end="url(#arrowCrimson)"/>
+          <text id="lblV" x="276" y="148" font-family="sans-serif" font-size="12" font-weight="bold" fill="#b8293d">v</text>
+
+          <!-- Origin & Target Markers -->
+          <circle cx="290" cy="260" r="6" fill="#123056"/>
+          <text x="246" y="278" font-family="sans-serif" font-size="11" font-weight="bold" fill="#123056">O (Drone LiDAR)</text>
+          <circle id="targetDot" cx="225.2" cy="134" r="5" fill="#b8293d"/>
+        </svg>
+
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:#64748b;"></span> Inertial Frame (i&#770;, j&#770;)</div>
+          <div class="legend-item"><span class="swatch" style="background:#007382;"></span> Polar Basis (e&#770;<sub>r</sub>, e&#770;<sub>&theta;</sub>)</div>
+          <div class="legend-item"><span class="swatch" style="background:#c97a10;"></span> Path Basis (e&#770;<sub>t</sub>, e&#770;<sub>n</sub>)</div>
+          <div class="legend-item"><span class="swatch" style="background:#b8293d;"></span> Velocity Vector v&#8407;</div>
+        </div>
+      </div>
+
+      <div class="controls-pane">
+        <div class="panel">
+          <h2>1. Trajectory &amp; Gimbal Parameters</h2>
+          <div class="control-row">
+            <label for="trajSelect">Target Motion Path:</label>
+            <select id="trajSelect" style="width:100%;">
+              <option value="line">Straight-Line Highway Vehicle (y = 35 m, vx = 18 m/s)</option>
+              <option value="spiral">Expanding Spiral Maneuver (r = 15 + 4.5t, &theta; = 0.65t)</option>
+              <option value="circle">Circular Orbit Around Drone (R = 42 m, &omega; = 0.55 rad/s)</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label><span>Simulation Time t:</span><span id="timeVal">1.50 s</span></label>
+            <input type="range" id="timeSlider" min="0" max="6" step="0.02" value="1.50" />
+          </div>
+          <div class="control-row">
+            <label><input type="checkbox" id="showPolar" checked /> Show Polar Unit Vectors (e&#770;<sub>r</sub>, e&#770;<sub>&theta;</sub>)</label>
+            <label><input type="checkbox" id="showPath" checked /> Show Path Unit Vectors (e&#770;<sub>t</sub>, e&#770;<sub>n</sub>)</label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="primary" id="playBtn">Play / Pause</button>
+            <button type="button" id="resetBtn">Reset t = 0</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Real-Time Vector Decomposition</h2>
+          <table class="readout-table">
+            <tr><td>Range r &amp; Angle &theta;</td><td id="outPolarPos">r = 39.4 m, θ = 117.2°</td></tr>
+            <tr><td>Inertial Pos (x, y)</td><td id="outCartPos">(-18.0, 35.0) m</td></tr>
+            <tr><td>Polar Vel (v<sub>r</sub>, v<sub>&theta;</sub>)</td><td id="outPolarVel">vr = -8.23, vθ = -16.01 m/s</td></tr>
+            <tr><td>Inertial Vel (v<sub>x</sub>, v<sub>y</sub>)</td><td id="outCartVel">(18.00, 0.00) m/s</td></tr>
+            <tr><td>Unit Vector e&#770;<sub>r</sub></td><td id="outEr">-0.457 i + 0.889 j</td></tr>
+            <tr><td>Unit Vector e&#770;<sub>&theta;</sub></td><td id="outEtheta">-0.889 i + -0.457 j</td></tr>
+          </table>
+          <p class="note">
+            <strong>Canvas Tip:</strong> Embed this file inside a <strong>Canvas Page</strong> using an <code>&lt;iframe&gt;</code> pointing to <code>/files/FILE_ID/download?wrap=1</code> so Canvas enables interactive controls.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var trajSelect = document.getElementById("trajSelect");
+      var timeSlider = document.getElementById("timeSlider");
+      var timeVal = document.getElementById("timeVal");
+      var showPolar = document.getElementById("showPolar");
+      var showPath = document.getElementById("showPath");
+      var playBtn = document.getElementById("playBtn");
+      var resetBtn = document.getElementById("resetBtn");
+
+      var playing = false;
+      var lastTimestamp = null;
+      var originX = 290;
+      var originY = 260;
+      var scale = 3.6;
+
+      function setLine(id, x1, y1, x2, y2) {
+        var el = document.getElementById(id);
+        el.setAttribute("x1", x1.toFixed(1));
+        el.setAttribute("y1", y1.toFixed(1));
+        el.setAttribute("x2", x2.toFixed(1));
+        el.setAttribute("y2", y2.toFixed(1));
+      }
+
+      function setText(id, x, y) {
+        var el = document.getElementById(id);
+        el.setAttribute("x", x.toFixed(1));
+        el.setAttribute("y", y.toFixed(1));
+      }
+
+      function getKinematics(mode, t) {
+        var x, y, vx, vy;
+        if (mode === "line") {
+          x = -45 + 18 * t;
+          y = 35;
+          vx = 18;
+          vy = 0;
+        } else if (mode === "spiral") {
+          var r0 = 15 + 4.5 * t;
+          var dr = 4.5;
+          var th = 0.65 * t;
+          var dth = 0.65;
+          x = r0 * Math.cos(th);
+          y = r0 * Math.sin(th);
+          vx = dr * Math.cos(th) - r0 * dth * Math.sin(th);
+          vy = dr * Math.sin(th) + r0 * dth * Math.cos(th);
+        } else {
+          var R = 42;
+          var w = 0.55;
+          var th2 = w * t;
+          x = R * Math.cos(th2);
+          y = R * Math.sin(th2);
+          vx = -R * w * Math.sin(th2);
+          vy = R * w * Math.cos(th2);
+        }
+        var r = Math.sqrt(x * x + y * y);
+        var theta = Math.atan2(y, x);
+        var er = { x: Math.cos(theta), y: Math.sin(theta) };
+        var eth = { x: -Math.sin(theta), y: Math.cos(theta) };
+        var vr = vx * er.x + vy * er.y;
+        var vth = vx * eth.x + vy * eth.y;
+        var speed = Math.sqrt(vx * vx + vy * vy);
+        var et = speed > 1e-6 ? { x: vx / speed, y: vy / speed } : { x: 1, y: 0 };
+        var en = { x: -et.y, y: et.x };
+        return { x: x, y: y, vx: vx, vy: vy, r: r, theta: theta, er: er, eth: eth, vr: vr, vth: vth, et: et, en: en };
+      }
+
+      function updatePathD(mode) {
+        var d = "";
+        for (var ts = 0; ts <= 6.0; ts += 0.08) {
+          var pt = getKinematics(mode, ts);
+          var px = originX + pt.x * scale;
+          var py = originY - pt.y * scale;
+          d += (ts === 0 ? "M " : " L ") + px.toFixed(1) + " " + py.toFixed(1);
+        }
+        document.getElementById("trajPath").setAttribute("d", d);
+      }
+
+      function render() {
+        var t = parseFloat(timeSlider.value);
+        var mode = trajSelect.value;
+        timeVal.textContent = t.toFixed(2) + " s";
+
+        updatePathD(mode);
+        var k = getKinematics(mode, t);
+        var px = originX + k.x * scale;
+        var py = originY - k.y * scale;
+
+        // Position vector r
+        setLine("vecR", originX, originY, px, py);
+        setText("lblR", px + 6, py - 8);
+
+        // Polar unit vectors
+        var uLen = 46;
+        document.getElementById("polarGroup").style.display = showPolar.checked ? "inline" : "none";
+        var erX = px + k.er.x * uLen;
+        var erY = py - k.er.y * uLen;
+        setLine("vecEr", px, py, erX, erY);
+        setText("lblEr", erX + 5, erY - 5);
+
+        var ethX = px + k.eth.x * uLen;
+        var ethY = py - k.eth.y * uLen;
+        setLine("vecEth", px, py, ethX, ethY);
+        setText("lblEth", ethX + 5, ethY - 5);
+
+        // Path unit vectors
+        document.getElementById("pathGroup").style.display = showPath.checked ? "inline" : "none";
+        var etX = px + k.et.x * uLen;
+        var etY = py - k.et.y * uLen;
+        setLine("vecEt", px, py, etX, etY);
+        setText("lblEt", etX + 5, etY - 5);
+
+        var enX = px + k.en.x * uLen;
+        var enY = py - k.en.y * uLen;
+        setLine("vecEn", px, py, enX, enY);
+        setText("lblEn", enX + 5, enY - 5);
+
+        // Velocity vector
+        var vScale = 2.6;
+        var vxEnd = px + k.vx * vScale;
+        var vyEnd = py - k.vy * vScale;
+        setLine("vecV", px, py, vxEnd, vyEnd);
+        setText("lblV", vxEnd + 6, vyEnd + 12);
+
+        // Target dot
+        var dot = document.getElementById("targetDot");
+        dot.setAttribute("cx", px.toFixed(1));
+        dot.setAttribute("cy", py.toFixed(1));
+
+        // Readouts
+        var deg = (k.theta * 180 / Math.PI).toFixed(1);
+        document.getElementById("outPolarPos").textContent = "r = " + k.r.toFixed(1) + " m, θ = " + deg + "°";
+        document.getElementById("outCartPos").textContent = "(" + k.x.toFixed(1) + ", " + k.y.toFixed(1) + ") m";
+        document.getElementById("outPolarVel").textContent = "vr = " + k.vr.toFixed(2) + ", vθ = " + k.vth.toFixed(2) + " m/s";
+        document.getElementById("outCartVel").textContent = "(" + k.vx.toFixed(2) + ", " + k.vy.toFixed(2) + ") m/s";
+        document.getElementById("outEr").textContent = k.er.x.toFixed(3) + " i + " + k.er.y.toFixed(3) + " j";
+        document.getElementById("outEtheta").textContent = k.eth.x.toFixed(3) + " i + " + k.eth.y.toFixed(3) + " j";
+      }
+
+      function loop(timestamp) {
+        if (!playing) return;
+        if (lastTimestamp !== null) {
+          var dt = (timestamp - lastTimestamp) / 1000;
+          var nextT = parseFloat(timeSlider.value) + dt;
+          if (nextT > 6.0) nextT = 0;
+          timeSlider.value = nextT.toFixed(2);
+          render();
+        }
+        lastTimestamp = timestamp;
+        requestAnimationFrame(loop);
+      }
+
+      playBtn.addEventListener("click", function() {
+        playing = !playing;
+        lastTimestamp = null;
+        if (playing) requestAnimationFrame(loop);
+      });
+
+      resetBtn.addEventListener("click", function() {
+        playing = false;
+        timeSlider.value = 0;
+        render();
+      });
+
+      timeSlider.addEventListener("input", render);
+      trajSelect.addEventListener("change", render);
+      showPolar.addEventListener("change", render);
+      showPath.addEventListener("change", render);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
