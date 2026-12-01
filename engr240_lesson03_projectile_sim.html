@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENGR 240 Lesson 3: Projectile &amp; Curvilinear Motion Simulator</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #0f172a; }
+  .container { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+  h2 { margin: 0 0 6px 0; font-size: 1.25rem; color: #1e3a8a; }
+  p.sub { margin: 0 0 16px 0; font-size: 0.9rem; color: #475569; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; background: #f1f5f9; padding: 14px; border-radius: 8px; margin-bottom: 16px; }
+  .ctrl-group { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; }
+  label { font-weight: 600; color: #334155; }
+  input[type="range"] { width: 100%; }
+  .readouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .card { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px; text-align: center; }
+  .card .val { font-size: 1.12rem; font-weight: 700; color: #1d4ed8; }
+  .card .lbl { font-size: 0.78rem; color: #475569; }
+  svg { width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; }
+  .btn-row { display: flex; gap: 8px; margin-top: 6px; }
+  button { background: #1d4ed8; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+  button.secondary { background: #64748b; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>ENGR 240 — Lesson 3: Curvilinear &amp; Projectile Motion Simulator</h2>
+  <p class="sub">Steeneken Ch. 5.4–5.6 (g = 9.81 m/s²) | Compare ideal parabolic flight (dashed) against quadratic aerodynamic drag (solid).</p>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <label for="v0">Launch Speed v₀: <span id="v0Val">32.0</span> m/s</label>
+      <input type="range" id="v0" min="10" max="50" step="1" value="32">
+    </div>
+    <div class="ctrl-group">
+      <label for="theta">Launch Angle θ₀: <span id="thetaVal">40</span>°</label>
+      <input type="range" id="theta" min="0" max="80" step="1" value="40">
+    </div>
+    <div class="ctrl-group">
+      <label for="y0">Initial Height y₀: <span id="y0Val">0.0</span> m</label>
+      <input type="range" id="y0" min="0" max="40" step="1" value="0">
+    </div>
+    <div class="ctrl-group">
+      <label for="drag">Drag Ratio c<sub>d</sub>/m: <span id="dragVal">0.000</span> 1/m</label>
+      <input type="range" id="drag" min="0" max="0.03" step="0.002" value="0">
+      <div class="btn-row">
+        <button id="playBtn">Play / Pause</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="readouts">
+    <div class="card"><div class="val" id="posOut">(0.0, 0.0) m</div><div class="lbl">Current Position (x, y)</div></div>
+    <div class="card"><div class="val" id="velOut">(24.5, 20.6) m/s</div><div class="lbl">Velocity (v<sub>x</sub>, v<sub>y</sub>)</div></div>
+    <div class="card"><div class="val" id="apexOut">21.57 m</div><div class="lbl">Max Height y<sub>max</sub></div></div>
+    <div class="card"><div class="val" id="rangeOut">102.8 m @ 4.19 s</div><div class="lbl">Landing Range &amp; Flight Time</div></div>
+  </div>
+
+  <svg id="simSvg" viewBox="0 0 900 410"></svg>
+</div>
+
+<script>
+const g = 9.81;
+const v0El = document.getElementById('v0');
+const thetaEl = document.getElementById('theta');
+const y0El = document.getElementById('y0');
+const dragEl = document.getElementById('drag');
+const svg = document.getElementById('simSvg');
+
+let tCursor = 0, playing = false;
+
+function integrate(v0, thetaDeg, y0, beta) {
+  const rad = thetaDeg * Math.PI / 180;
+  let x = 0, y = y0;
+  let vx = v0 * Math.cos(rad);
+  let vy = v0 * Math.sin(rad);
+  const dt = 0.01;
+  const pts = [{ t: 0, x, y, vx, vy }];
+  let yMax = y0;
+
+  for (let i = 1; i <= 2500; i++) {
+    const speed = Math.hypot(vx, vy);
+    const ax = -beta * speed * vx;
+    const ay = -g - beta * speed * vy;
+    const xNext = x + vx * dt + 0.5 * ax * dt * dt;
+    const yNext = y + vy * dt + 0.5 * ay * dt * dt;
+    const vxNext = vx + ax * dt;
+    const vyNext = vy + ay * dt;
+    const tNext = +(i * dt).toFixed(3);
+
+    if (yNext > yMax) yMax = yNext;
+    if (yNext <= 0 && i > 1) {
+      const frac = y / (y - yNext);
+      const tLand = (i - 1 + frac) * dt;
+      const xLand = x + frac * (xNext - x);
+      const vxLand = vx + frac * (vxNext - vx);
+      const vyLand = vy + frac * (vyNext - vy);
+      pts.push({ t: tLand, x: xLand, y: 0, vx: vxLand, vy: vyLand });
+      break;
+    }
+    x = xNext; y = yNext; vx = vxNext; vy = vyNext;
+    pts.push({ t: tNext, x, y, vx, vy });
+  }
+  return { pts, yMax };
+}
+
+function update() {
+  const v0 = parseFloat(v0El.value);
+  const theta = parseFloat(thetaEl.value);
+  const y0 = parseFloat(y0El.value);
+  const beta = parseFloat(dragEl.value);
+
+  document.getElementById('v0Val').textContent = v0.toFixed(1);
+  document.getElementById('thetaVal').textContent = theta.toFixed(0);
+  document.getElementById('y0Val').textContent = y0.toFixed(1);
+  document.getElementById('dragVal').textContent = beta.toFixed(3);
+
+  const ideal = integrate(v0, theta, y0, 0);
+  const actual = integrate(v0, theta, y0, beta);
+  const last = actual.pts[actual.pts.length - 1];
+
+  if (tCursor > last.t) tCursor = last.t;
+  const idx = Math.min(actual.pts.length - 1, Math.round(tCursor / 0.01));
+  const cur = actual.pts[idx];
+
+  document.getElementById('posOut').textContent = `(${cur.x.toFixed(1)}, ${cur.y.toFixed(1)}) m`;
+  document.getElementById('velOut').textContent = `(${cur.vx.toFixed(1)}, ${cur.vy.toFixed(1)}) m/s`;
+  document.getElementById('apexOut').textContent = `${actual.yMax.toFixed(2)} m`;
+  document.getElementById('rangeOut').textContent = `${last.x.toFixed(1)} m @ ${last.t.toFixed(2)} s`;
+
+  renderSvg(ideal.pts, actual.pts, cur);
+}
+
+function renderSvg(idealPts, actualPts, cur) {
+  const xMax = Math.max(120, Math.ceil(idealPts[idealPts.length - 1].x / 20) * 20);
+  const yMax = Math.max(60, Math.ceil(Math.max(...idealPts.map(p => p.y)) / 10) * 10 + 10);
+
+  const padL = 55, padR = 25, padT = 25, padB = 45;
+  const W = 900 - padL - padR, H = 410 - padT - padB;
+  const toX = x => padL + (x / xMax) * W;
+  const toY = y => padT + H - (y / yMax) * H;
+
+  let html = `<rect x="${padL}" y="${padT}" width="${W}" height="${H}" fill="#f8fafc" stroke="#cbd5e1"/>`;
+
+  // Grid lines
+  for (let gx = 0; gx <= xMax; gx += Math.max(20, Math.round(xMax / 8 / 10) * 10)) {
+    const px = toX(gx);
+    html += `<line x1="${px}" y1="${padT}" x2="${px}" y2="${padT + H}" stroke="#e2e8f0"/>`;
+    html += `<text x="${px}" y="${padT + H + 18}" font-size="11" text-anchor="middle" fill="#475569">${gx} m</text>`;
+  }
+  for (let gy = 0; gy <= yMax; gy += Math.max(10, Math.round(yMax / 6 / 10) * 10)) {
+    const py = toY(gy);
+    html += `<line x1="${padL}" y1="${py}" x2="${padL + W}" y2="${py}" stroke="#e2e8f0"/>`;
+    html += `<text x="${padL - 8}" y="${py + 4}" font-size="11" text-anchor="end" fill="#475569">${gy} m</text>`;
+  }
+
+  // Ideal trajectory (dashed)
+  let dIdeal = idealPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(' ');
+  html += `<path d="${dIdeal}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,5"/>`;
+
+  // Actual trajectory (solid)
+  let dAct = actualPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(' ');
+  html += `<path d="${dAct}" fill="none" stroke="#1d4ed8" stroke-width="3"/>`;
+
+  // Projectile & velocity vector arrow
+  const cx = toX(cur.x), cy = toY(cur.y);
+  const scaleV = 2.0;
+  html += `<line x1="${cx}" y1="${cy}" x2="${cx + cur.vx * scaleV}" y2="${cy - cur.vy * scaleV}" stroke="#dc2626" stroke-width="2.5"/>`;
+  html += `<circle cx="${cx}" cy="${cy}" r="6" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.5"/>`;
+
+  // Legend
+  html += `<line x1="650" y1="42" x2="680" y2="42" stroke="#1d4ed8" stroke-width="3"/>`;
+  html += `<text x="688" y="46" font-size="12" fill="#0f172a">Simulated Trajectory</text>`;
+  html += `<line x1="650" y1="62" x2="680" y2="62" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6,5"/>`;
+  html += `<text x="688" y="66" font-size="12" fill="#475569">Ideal (Zero Drag)</text>`;
+
+  svg.innerHTML = html;
+}
+
+[v0El, thetaEl, y0El, dragEl].forEach(el => el.addEventListener('input', () => { tCursor = 0; update(); }));
+
+document.getElementById('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  if (playing) {
+    const step = () => {
+      if (!playing) return;
+      tCursor += 0.03;
+      const v0 = parseFloat(v0El.value), theta = parseFloat(thetaEl.value), y0 = parseFloat(y0El.value), beta = parseFloat(dragEl.value);
+      const pts = integrate(v0, theta, y0, beta).pts;
+      if (tCursor >= pts[pts.length - 1].t) tCursor = 0;
+      update();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => { playing = false; tCursor = 0; update(); });
+update();
+</script>
+</body>
+</html>
