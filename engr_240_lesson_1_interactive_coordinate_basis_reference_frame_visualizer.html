@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENGR 240 — Lesson 1: Reference Frames & Coordinate Basis Visualizer</title>
+  <style>
+    :root {
+      --navy: #123056;
+      --teal: #007382;
+      --amber: #c97a10;
+      --crimson: #b8293d;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d8e0ea;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    header span {
+      font-size: 0.84rem;
+      opacity: 0.85;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 0;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .canvas-pane {
+      padding: 14px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #fcfdff;
+    }
+    canvas#simCanvas {
+      display: block;
+      width: 100%;
+      max-width: 580px;
+      height: auto;
+      min-height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+    }
+    .controls-pane {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      background: #f9fbfd;
+    }
+    .panel h2 {
+      margin: 0 0 8px 0;
+      font-size: 0.9rem;
+      color: var(--navy);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .control-row {
+      margin-bottom: 10px;
+    }
+    .control-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 3px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+    }
+    select, button {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 0.85rem;
+      background: #fff;
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    button.primary {
+      background: var(--teal);
+      color: #fff;
+      border-color: var(--teal);
+      font-weight: 600;
+    }
+    button.primary:hover { background: #005b67; }
+    .readout-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .readout-table td {
+      padding: 4px 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .readout-table td:first-child {
+      font-weight: 600;
+      color: var(--navy);
+      font-family: inherit;
+    }
+    .note {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 6px;
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ENGR 240: Coordinate Systems &amp; Rotating Reference Frames</h1>
+      <span>Steeneken Ch. 3–4 | Drone LiDAR Gimbal Tracker</span>
+    </header>
+    <div class="grid">
+      <div class="canvas-pane">
+        <canvas id="simCanvas" width="580" height="460"></canvas>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:#64748b;"></span> Inertial Frame (i&#770;, j&#770;)</div>
+          <div class="legend-item"><span class="swatch" style="background:#007382;"></span> Polar Basis (e&#770;<sub>r</sub>, e&#770;<sub>&theta;</sub>)</div>
+          <div class="legend-item"><span class="swatch" style="background:#c97a10;"></span> Path Basis (e&#770;<sub>t</sub>, e&#770;<sub>n</sub>)</div>
+          <div class="legend-item"><span class="swatch" style="background:#b8293d;"></span> Velocity Vector v&#8407;</div>
+        </div>
+      </div>
+
+      <div class="controls-pane">
+        <div class="panel">
+          <h2>1. Trajectory &amp; Gimbal Parameters</h2>
+          <div class="control-row">
+            <label for="trajSelect">Target Motion Path:</label>
+            <select id="trajSelect" style="width:100%;">
+              <option value="line">Straight-Line Highway Vehicle (y = 35 m, vx = 18 m/s)</option>
+              <option value="spiral">Expanding Spiral Maneuver (r = 15 + 3t, &theta; = 0.6t)</option>
+              <option value="circle">Circular Orbit Around Drone (R = 45 m, &omega; = 0.5 rad/s)</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label><span>Simulation Time t:</span><span id="timeVal">1.50 s</span></label>
+            <input type="range" id="timeSlider" min="0" max="6" step="0.02" value="1.50" />
+          </div>
+          <div class="control-row">
+            <label><input type="checkbox" id="showPolar" checked /> Show Polar Unit Vectors (e&#770;<sub>r</sub>, e&#770;<sub>&theta;</sub>)</label>
+            <label><input type="checkbox" id="showPath" checked /> Show Path Unit Vectors (e&#770;<sub>t</sub>, e&#770;<sub>n</sub>)</label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="primary" id="playBtn">Play / Pause</button>
+            <button type="button" id="resetBtn">Reset t = 0</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Real-Time Vector Decomposition</h2>
+          <table class="readout-table">
+            <tr><td>Range r &amp; Angle &theta;</td><td id="outPolarPos">—</td></tr>
+            <tr><td>Inertial Pos (x, y)</td><td id="outCartPos">—</td></tr>
+            <tr><td>Polar Vel (v<sub>r</sub>, v<sub>&theta;</sub>)</td><td id="outPolarVel">—</td></tr>
+            <tr><td>Inertial Vel (v<sub>x</sub>, v<sub>y</sub>)</td><td id="outCartVel">—</td></tr>
+            <tr><td>Unit Vector e&#770;<sub>r</sub></td><td id="outEr">—</td></tr>
+            <tr><td>Unit Vector e&#770;<sub>&theta;</sub></td><td id="outEtheta">—</td></tr>
+          </table>
+          <p class="note">
+            Notice how <strong>e&#770;<sub>r</sub></strong> and <strong>e&#770;<sub>&theta;</sub></strong> rotate as &theta;(t) changes, while <strong>e&#770;<sub>t</sub></strong> always stays tangent to velocity <strong>v&#8407;</strong>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>function _0x4d8d(_0x132f64,_0x219111){_0x132f64=_0x132f64-0x1c2;var _0x3e7388=_0x3e73();var _0x4d8d0d=_0x3e7388[_0x132f64];if(_0x4d8d['fLJXQG']===undefined){var _0x5d5e98=function(_0x3b49ef){var _0x33f455='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';var _0x29af81='',_0x5126b0='';for(var _0x59e0d6=0x0,_0x38899a,_0xe81144,_0x50b69c=0x0;_0xe81144=_0x3b49ef['charAt'](_0x50b69c++);~_0xe81144&&(_0x38899a=_0x59e0d6%0x4?_0x38899a*0x40+_0xe81144:_0xe81144,_0x59e0d6++%0x4)?_0x29af81+=String['fromCharCode'](0xff&_0x38899a>>(-0x2*_0x59e0d6&0x6)):0x0){_0xe81144=_0x33f455['indexOf'](_0xe81144);}for(var _0x6d49a0=0x0,_0x17e797=_0x29af81['length'];_0x6d49a0<_0x17e797;_0x6d49a0++){_0x5126b0+='%'+('00'+_0x29af81['charCodeAt'](_0x6d49a0)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x5126b0);};_0x4d8d['RfDpzc']=_0x5d5e98,_0x4d8d['FpDlYr']={},_0x4d8d['fLJXQG']=!![];}var _0x204cc9=_0x3e7388[0x0];_0x4d8d['Bdlvvp']!==_0x204cc9&&(_0x4d8d['FpDlYr']={},_0x4d8d['Bdlvvp']=_0x204cc9);var _0x2124f6=_0x4d8d['FpDlYr'][_0x132f64];return _0x2124f6===undefined?(_0x4d8d0d=_0x4d8d['RfDpzc'](_0x4d8d0d),_0x4d8d['FpDlYr'][_0x132f64]=_0x4d8d0d):_0x4d8d0d=_0x2124f6,_0x4d8d0d;}(function(_0x4358af,_0x2b5052){var _0x58413b=_0x4d8d,_0x17a015=_0x4358af();while(!![]){try{var _0x2fa5a9=-parseInt(_0x58413b(0x1d9))/0x1+-parseInt(_0x58413b(0x1eb))/0x2*(-parseInt(_0x58413b(0x1da))/0x3)+parseInt(_0x58413b(0x1d1))/0x4+parseInt(_0x58413b(0x1e7))/0x5*(parseInt(_0x58413b(0x1f1))/0x6)+-parseInt(_0x58413b(0x1f7))/0x7*(-parseInt(_0x58413b(0x207))/0x8)+parseInt(_0x58413b(0x1e3))/0x9*(parseInt(_0x58413b(0x1f4))/0xa)+parseInt(_0x58413b(0x1f5))/0xb*(-parseInt(_0x58413b(0x1c6))/0xc);if(_0x2fa5a9===_0x2b5052)break;else _0x17a015['push'](_0x17a015['shift']());}catch(_0x164752){_0x17a015['push'](_0x17a015['shift']());}}}(_0x3e73,0x560f7),(function(){var _0x27af7a=_0x4d8d,_0x5126b0=document[_0x27af7a(0x1cf)](_0x27af7a(0x1ee)),_0x59e0d6=_0x5126b0[_0x27af7a(0x200)]('2d'),_0x38899a=document[_0x27af7a(0x1cf)]('trajSelect'),_0xe81144=document['getElementById'](_0x27af7a(0x1ca)),_0x50b69c=document[_0x27af7a(0x1cf)](_0x27af7a(0x1e8)),_0x6d49a0=document['getElementById'](_0x27af7a(0x1f9)),_0x17e797=document[_0x27af7a(0x1cf)]('showPath'),_0x39938a=document[_0x27af7a(0x1cf)](_0x27af7a(0x1c8)),_0x54d430=document[_0x27af7a(0x1cf)]('resetBtn'),_0x27251a=![],_0x46c8fb=null;function _0x11e37e(_0x1b050b,_0x311930){var _0x8107f1=_0x27af7a,_0x47ed35,_0x17a0e0,_0x20400d,_0x3baa40;if(_0x1b050b==='line')_0x47ed35=-0x2d+0x12*_0x311930,_0x17a0e0=0x23,_0x20400d=0x12,_0x3baa40=0x0;else{if(_0x1b050b===_0x8107f1(0x1e4)){var _0x204c47=0xf+4.5*_0x311930,_0x32291e=4.5,_0x11b29d=0.65*_0x311930,_0x1f3a7c=0.65;_0x47ed35=_0x204c47*Math[_0x8107f1(0x1d8)](_0x11b29d),_0x17a0e0=_0x204c47*Math['sin'](_0x11b29d),_0x20400d=_0x32291e*Math[_0x8107f1(0x1d8)](_0x11b29d)-_0x204c47*_0x1f3a7c*Math[_0x8107f1(0x1e5)](_0x11b29d),_0x3baa40=_0x32291e*Math[_0x8107f1(0x1e5)](_0x11b29d)+_0x204c47*_0x1f3a7c*Math[_0x8107f1(0x1d8)](_0x11b29d);}else{var _0x27ae0c=0x2a,_0x3a2572=0.55,_0xaeaf79=_0x3a2572*_0x311930;_0x47ed35=_0x27ae0c*Math[_0x8107f1(0x1d8)](_0xaeaf79),_0x17a0e0=_0x27ae0c*Math[_0x8107f1(0x1e5)](_0xaeaf79),_0x20400d=-_0x27ae0c*_0x3a2572*Math[_0x8107f1(0x1e5)](_0xaeaf79),_0x3baa40=_0x27ae0c*_0x3a2572*Math['cos'](_0xaeaf79);}}var _0x10476d=Math['sqrt'](_0x47ed35*_0x47ed35+_0x17a0e0*_0x17a0e0),_0x40a351=Math[_0x8107f1(0x1c7)](_0x17a0e0,_0x47ed35),_0x32ffac={'x':Math[_0x8107f1(0x1d8)](_0x40a351),'y':Math[_0x8107f1(0x1e5)](_0x40a351)},_0x2fc43d={'x':-Math[_0x8107f1(0x1e5)](_0x40a351),'y':Math[_0x8107f1(0x1d8)](_0x40a351)},_0x12ca2d=_0x20400d*_0x32ffac['x']+_0x3baa40*_0x32ffac['y'],_0x101e54=_0x20400d*_0x2fc43d['x']+_0x3baa40*_0x2fc43d['y'],_0x24bf43=Math[_0x8107f1(0x1ef)](_0x20400d*_0x20400d+_0x3baa40*_0x3baa40),_0x2f2a1e=_0x24bf43>0.000001?{'x':_0x20400d/_0x24bf43,'y':_0x3baa40/_0x24bf43}:{'x':0x1,'y':0x0},_0x5b77c8={'x':-_0x2f2a1e['y'],'y':_0x2f2a1e['x']};return{'x':_0x47ed35,'y':_0x17a0e0,'vx':_0x20400d,'vy':_0x3baa40,'r':_0x10476d,'theta':_0x40a351,'er':_0x32ffac,'eth':_0x2fc43d,'vr':_0x12ca2d,'vth':_0x101e54,'speed':_0x24bf43,'et':_0x2f2a1e,'en':_0x5b77c8};}function _0x2b765f(_0x5543c9,_0x4253bd,_0x17f62e,_0x389fc0,_0x3fd8cd,_0xe8bb36,_0x7991de){var _0x15572b=_0x27af7a,_0xdc032a=0x9,_0x2d9eb7=_0x17f62e-_0x5543c9,_0x3a4691=_0x389fc0-_0x4253bd,_0x4d0222=Math['atan2'](_0x3a4691,_0x2d9eb7);_0x59e0d6['save'](),_0x59e0d6[_0x15572b(0x1fa)]=_0x3fd8cd,_0x59e0d6[_0x15572b(0x1ec)]=_0x3fd8cd,_0x59e0d6[_0x15572b(0x1f3)]=_0xe8bb36,_0x59e0d6['beginPath'](),_0x59e0d6[_0x15572b(0x1e2)](_0x5543c9,_0x4253bd),_0x59e0d6[_0x15572b(0x1c9)](_0x17f62e,_0x389fc0),_0x59e0d6[_0x15572b(0x1ea)](),_0x59e0d6[_0x15572b(0x1cb)](),_0x59e0d6[_0x15572b(0x1e2)](_0x17f62e,_0x389fc0),_0x59e0d6[_0x15572b(0x1c9)](_0x17f62e-_0xdc032a*Math[_0x15572b(0x1d8)](_0x4d0222-Math['PI']/0x6),_0x389fc0-_0xdc032a*Math[_0x15572b(0x1e5)](_0x4d0222-Math['PI']/0x6)),_0x59e0d6[_0x15572b(0x1c9)](_0x17f62e-_0xdc032a*Math[_0x15572b(0x1d8)](_0x4d0222+Math['PI']/0x6),_0x389fc0-_0xdc032a*Math[_0x15572b(0x1e5)](_0x4d0222+Math['PI']/0x6)),_0x59e0d6[_0x15572b(0x1f0)](),_0x59e0d6[_0x15572b(0x1cc)](),_0x7991de&&(_0x59e0d6[_0x15572b(0x1fc)]=_0x15572b(0x1cd),_0x59e0d6[_0x15572b(0x1dc)](_0x7991de,_0x17f62e+0x6,_0x389fc0-0x6)),_0x59e0d6[_0x15572b(0x1c2)]();}function _0x3f95bd(){var _0xf29883=_0x27af7a,_0x232b9d=0x244,_0x1caa9f=0x1cc;_0x5126b0[_0xf29883(0x1c3)]=_0x232b9d,_0x5126b0['height']=_0x1caa9f;var _0x482383=parseFloat(_0xe81144[_0xf29883(0x202)]),_0x57f092=_0x38899a[_0xf29883(0x202)];_0x50b69c[_0xf29883(0x1d6)]=_0x482383['toFixed'](0x2)+'\x20s';var _0xcb1072=_0x11e37e(_0x57f092,_0x482383),_0x2f0d79=0x122,_0x1dd647=0x104,_0x331c65=3.6;_0x59e0d6[_0xf29883(0x204)](0x0,0x0,_0x232b9d,_0x1caa9f),_0x59e0d6['strokeStyle']=_0xf29883(0x1f6),_0x59e0d6[_0xf29883(0x1f3)]=0x1;for(var _0x1b6ba3=0x14;_0x1b6ba3<_0x232b9d;_0x1b6ba3+=0x24){_0x59e0d6[_0xf29883(0x1cb)](),_0x59e0d6[_0xf29883(0x1e2)](_0x1b6ba3,0x0),_0x59e0d6[_0xf29883(0x1c9)](_0x1b6ba3,_0x1caa9f),_0x59e0d6['stroke']();}for(var _0x472326=0x14;_0x472326<_0x1caa9f;_0x472326+=0x24){_0x59e0d6['beginPath'](),_0x59e0d6[_0xf29883(0x1e2)](0x0,_0x472326),_0x59e0d6[_0xf29883(0x1c9)](_0x232b9d,_0x472326),_0x59e0d6[_0xf29883(0x1ea)]();}_0x59e0d6['strokeStyle']='#94a3b8',_0x59e0d6[_0xf29883(0x1f3)]=1.5,_0x59e0d6[_0xf29883(0x1cb)](),_0x59e0d6[_0xf29883(0x1e2)](0x1e,_0x1dd647),_0x59e0d6[_0xf29883(0x1c9)](0x226,_0x1dd647),_0x59e0d6['stroke'](),_0x59e0d6[_0xf29883(0x1cb)](),_0x59e0d6[_0xf29883(0x1e2)](_0x2f0d79,0x1ae),_0x59e0d6['lineTo'](_0x2f0d79,0x19),_0x59e0d6['stroke'](),_0x2b765f(_0x2f0d79,_0x1dd647,_0x2f0d79+0x2a,_0x1dd647,_0xf29883(0x1d3),0x2,'i'),_0x2b765f(_0x2f0d79,_0x1dd647,_0x2f0d79,_0x1dd647-0x2a,_0xf29883(0x1d3),0x2,'j'),_0x59e0d6[_0xf29883(0x1d7)](),_0x59e0d6[_0xf29883(0x1fa)]=_0xf29883(0x1db),_0x59e0d6[_0xf29883(0x205)]([0x5,0x4]),_0x59e0d6[_0xf29883(0x1f3)]=0x2,_0x59e0d6[_0xf29883(0x1cb)]();for(var _0x1eca2e=0x0;_0x1eca2e<=0x6;_0x1eca2e+=0.05){var _0x1a5e30=_0x11e37e(_0x57f092,_0x1eca2e),_0x34a665=_0x2f0d79+_0x1a5e30['x']*_0x331c65,_0x4db8db=_0x1dd647-_0x1a5e30['y']*_0x331c65;if(_0x1eca2e===0x0)_0x59e0d6[_0xf29883(0x1e2)](_0x34a665,_0x4db8db);else _0x59e0d6[_0xf29883(0x1c9)](_0x34a665,_0x4db8db);}_0x59e0d6[_0xf29883(0x1ea)](),_0x59e0d6[_0xf29883(0x1c2)](),_0x59e0d6[_0xf29883(0x1ec)]='#123056',_0x59e0d6[_0xf29883(0x1cb)](),_0x59e0d6['arc'](_0x2f0d79,_0x1dd647,0x6,0x0,0x2*Math['PI']),_0x59e0d6['fill'](),_0x59e0d6[_0xf29883(0x1fc)]=_0xf29883(0x1fe),_0x59e0d6[_0xf29883(0x1dc)](_0xf29883(0x203),_0x2f0d79-0x2a,_0x1dd647+0x12);var _0x1bcb03=_0x2f0d79+_0xcb1072['x']*_0x331c65,_0x3df8f2=_0x1dd647-_0xcb1072['y']*_0x331c65;_0x2b765f(_0x2f0d79,_0x1dd647,_0x1bcb03,_0x3df8f2,'#123056',0x2,'r');var _0x3888a2=0x2e;_0x6d49a0['checked']&&(_0x2b765f(_0x1bcb03,_0x3df8f2,_0x1bcb03+_0xcb1072['er']['x']*_0x3888a2,_0x3df8f2-_0xcb1072['er']['y']*_0x3888a2,_0xf29883(0x1e6),2.2,'er'),_0x2b765f(_0x1bcb03,_0x3df8f2,_0x1bcb03+_0xcb1072[_0xf29883(0x1de)]['x']*_0x3888a2,_0x3df8f2-_0xcb1072[_0xf29883(0x1de)]['y']*_0x3888a2,_0xf29883(0x1e6),2.2,'eθ'));_0x17e797[_0xf29883(0x1df)]&&(_0x2b765f(_0x1bcb03,_0x3df8f2,_0x1bcb03+_0xcb1072['et']['x']*_0x3888a2,_0x3df8f2-_0xcb1072['et']['y']*_0x3888a2,_0xf29883(0x1d4),2.2,'et'),_0x2b765f(_0x1bcb03,_0x3df8f2,_0x1bcb03+_0xcb1072['en']['x']*_0x3888a2,_0x3df8f2-_0xcb1072['en']['y']*_0x3888a2,_0xf29883(0x1d4),2.2,'en'));var _0x4dcd9c=2.6;_0x2b765f(_0x1bcb03,_0x3df8f2,_0x1bcb03+_0xcb1072['vx']*_0x4dcd9c,_0x3df8f2-_0xcb1072['vy']*_0x4dcd9c,_0xf29883(0x1fb),2.6,'v'),_0x59e0d6[_0xf29883(0x1ec)]=_0xf29883(0x1fb),_0x59e0d6[_0xf29883(0x1cb)](),_0x59e0d6['arc'](_0x1bcb03,_0x3df8f2,0x5,0x0,0x2*Math['PI']),_0x59e0d6[_0xf29883(0x1cc)]();var _0x4bbd98=(_0xcb1072[_0xf29883(0x1dd)]*0xb4/Math['PI'])[_0xf29883(0x1e1)](0x1);document[_0xf29883(0x1cf)]('outPolarPos')[_0xf29883(0x1d6)]=_0xf29883(0x1d2)+_0xcb1072['r'][_0xf29883(0x1e1)](0x1)+_0xf29883(0x1f8)+_0x4bbd98+'°',document[_0xf29883(0x1cf)](_0xf29883(0x1ff))['textContent']='('+_0xcb1072['x'][_0xf29883(0x1e1)](0x1)+',\x20'+_0xcb1072['y']['toFixed'](0x1)+_0xf29883(0x1fd),document['getElementById'](_0xf29883(0x1d5))['textContent']='vr\x20=\x20'+_0xcb1072['vr'][_0xf29883(0x1e1)](0x2)+_0xf29883(0x201)+_0xcb1072['vth']['toFixed'](0x2)+_0xf29883(0x208),document[_0xf29883(0x1cf)](_0xf29883(0x1ce))[_0xf29883(0x1d6)]='('+_0xcb1072['vx'][_0xf29883(0x1e1)](0x2)+',\x20'+_0xcb1072['vy'][_0xf29883(0x1e1)](0x2)+_0xf29883(0x1f2),document[_0xf29883(0x1cf)](_0xf29883(0x1e9))['textContent']=_0xcb1072['er']['x'][_0xf29883(0x1e1)](0x3)+_0xf29883(0x1c5)+_0xcb1072['er']['y']['toFixed'](0x3)+'\x20j',document[_0xf29883(0x1cf)](_0xf29883(0x1d0))[_0xf29883(0x1d6)]=_0xcb1072[_0xf29883(0x1de)]['x'][_0xf29883(0x1e1)](0x3)+_0xf29883(0x1c5)+_0xcb1072[_0xf29883(0x1de)]['y'][_0xf29883(0x1e1)](0x3)+'\x20j';}function _0x3f75ab(_0x2c0ac5){var _0x1c2db5=_0x27af7a;if(!_0x27251a)return;if(_0x46c8fb!==null){var _0x79c7e5=(_0x2c0ac5-_0x46c8fb)/0x3e8,_0x19f3d6=parseFloat(_0xe81144['value'])+_0x79c7e5;if(_0x19f3d6>0x6)_0x19f3d6=0x0;_0xe81144[_0x1c2db5(0x202)]=_0x19f3d6[_0x1c2db5(0x1e1)](0x2),_0x3f95bd();}_0x46c8fb=_0x2c0ac5,requestAnimationFrame(_0x3f75ab);}_0x39938a['addEventListener'](_0x27af7a(0x206),function(){_0x27251a=!_0x27251a,_0x46c8fb=null;if(_0x27251a)requestAnimationFrame(_0x3f75ab);}),_0x54d430[_0x27af7a(0x1c4)](_0x27af7a(0x206),function(){var _0x31e7f8=_0x27af7a;_0x27251a=![],_0xe81144[_0x31e7f8(0x202)]=0x0,_0x3f95bd();}),_0xe81144[_0x27af7a(0x1c4)](_0x27af7a(0x1ed),_0x3f95bd),_0x38899a[_0x27af7a(0x1c4)](_0x27af7a(0x1e0),_0x3f95bd),_0x6d49a0['addEventListener'](_0x27af7a(0x1e0),_0x3f95bd),_0x17e797['addEventListener'](_0x27af7a(0x1e0),_0x3f95bd),_0x3f95bd(),setTimeout(_0x3f95bd,0xfa);}()));function _0x3e73(){var _0x5a09e1=['mtu2ywrJBM1d','ksbTl3m','BgLUzvDPzhrO','mti4ntGWzgnizMTc','ndmXotC2nNrqu2z3tG','i2vLzJjMnG','nti2mJm5sgrhqMD5','ig0Sim64id0G','C2HVD1bVBgfY','C3rYB2TLu3r5Bgu','i2i4mJKZza','zM9UDa','ksbT','yM9SzcaXmxb4ihnHBNmTC2vYAwy','B3v0q2fYDfbVCW','z2v0q29UDgv4Da','lcb2ZRGGpsa','DMfSDwu','tYaOrhjVBMuGtgLeqviP','y2XLyxjszwn0','C2v0tgLUzurHC2G','y2XPy2S','nJrqCefeANa','ig0VCW','CMvZDg9Yzq','D2LKDgG','ywrKrxzLBNrmAxn0zw5LCG','igKGkYa','nJbMEKfLrLu','yxrHBJi','CgXHEuj0BG','BgLUzvrV','DgLTzvnSAwrLCG','yMvNAw5qyxrO','zMLSBa','yM9SzcaXmNb4ihnHBNmTC2vYAwy','B3v0q2fYDfzLBa','z2v0rwXLBwvUDej5swq','B3v0rxrOzxrH','nJe2odqWq2fyrfDN','CIa9ia','iZq3ntu2oq','i2m5n2eXma','B3v0ug9SyxjwzwW','Dgv4DenVBNrLBNq','C2f2zq','y29Z','mtC0mdm3qKfLANbr','m2rst3jYvq','i2nIzdvLmq','zMLSBfrLEhq','DgHLDge','zxrO','y2HLy2TLza','y2HHBMDL','Dg9gAxHLza','Bw92zvrV','ndC3s0Dlz3jz','C3bPCMfS','C2LU','iZaWnZm4mG','mta4mdGWChztuNnn','DgLTzvzHBa','B3v0rxi','C3rYB2TL','otGXota4tfDuzfzt','zMLSBfn0EwXL','Aw5WDxq','C2LTq2fUDMfZ','C3fYDa','y2XVC2vqyxrO'];_0x3e73=function(){return _0x5a09e1;};return _0x3e73();}</script>
+</body>
+</html>
